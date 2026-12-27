@@ -2,13 +2,14 @@
 
 **QDnpc** is an NPC, dialog and quest plugin for Minecraft servers running Paper.
 
-The plugin lets administrators create NPCs with inventory-based dialogs, define quests with objectives and rewards, and lets players accept quests from NPCs and turn them in through a quest menu. All player messages are localized through MCore.
+The plugin lets administrators create NPCs with chat conversations and inventory-based dialogs, define quests with objectives and rewards, and lets players accept quests from NPCs and turn them in through a quest menu. All player messages are localized through MCore.
 
 ## Features
 
 - **Configurable NPCs** — Define NPCs in JSON files with an entity type, localized name, dialog, quest list, optional skin and description, and optional saved location.
 - **Mannequin Support** — NPCs default to Paper's `MANNEQUIN` entity with immovable bodies and optional skins; any living entity type can be configured instead.
 - **NPC Protection** — NPC entities are persistent, silent, invulnerable, non-collidable and protected from damage, fire, targeting, teleportation and death drops.
+- **Chat Conversations** — Play sequential dialogue lines in chat with DeluxeMenus-style `<delay=N>` scheduling, speaker formatting, sounds, actions and placeholders, then optionally open the dialog menu.
 - **Inventory Dialogs** — Build paginated dialogs from JSON with configurable pages, slots, items, localized names and lore.
 - **Dialog Actions** — Open other dialogs, open the quest menu, accept or complete quests, send messages, run commands, play sounds or close the menu.
 - **Dynamic Quest Menu** — Shows quest availability, objectives, progress, rewards and Accept/Complete buttons; `/quests` opens the full quest journal.
@@ -29,7 +30,7 @@ The plugin lets administrators create NPCs with inventory-based dialogs, define 
 | Permission | Default | Description |
 |---|---|---|
 | `qdnpc.use` | `true` | Allows interacting with NPCs and opening the quest journal with `/quests`. |
-| `qdnpc.admin` | `op` | Allows using `/qdnpc` to reload content, manage NPCs, quests and open dialogs. |
+| `qdnpc.admin` | `op` | Allows using `/qdnpc` to reload content, manage NPCs, quests and open or play dialogs. |
 
 ## Commands
 
@@ -44,7 +45,8 @@ The plugin lets administrators create NPCs with inventory-based dialogs, define 
 | `/qdnpc quest give <player> <quest>` | `qdnpc.admin` | Starts the quest for an online player, ignoring prerequisites, limits and cooldowns. |
 | `/qdnpc quest complete <player> <quest>` | `qdnpc.admin` | Completes the quest for an online player, consumes collection items and grants rewards. |
 | `/qdnpc quest reset <player> <quest>` | `qdnpc.admin` | Deletes the player's saved state and progress for the quest. |
-| `/qdnpc dialog open <player> <dialog>` | `qdnpc.admin` | Opens the specified dialog for an online player. |
+| `/qdnpc dialog open <player> <dialog>` | `qdnpc.admin` | Opens the dialog menu for an online player. If the dialog has no pages, plays its conversation lines instead. |
+| `/qdnpc dialog play <player> <dialog>` | `qdnpc.admin` | Plays the dialog conversation lines in chat for an online player, then opens its menu if pages are defined. |
 
 `/qdnpc` supports tab completion for subcommands, NPC ids, quest ids, dialog ids and online player names.
 
@@ -74,7 +76,7 @@ settings:
 
 Player-facing messages are loaded from the shared MCore language files (`plugins/MCore/lang/<code>.yml`, section `qdnpc`). Optional per-plugin overrides can be added under `messages.<key>` in `config.yml`; they take precedence over the shared translations.
 
-On first startup QDnpc copies example files to `plugins/QDnpc/quests/first_steps.json`, `plugins/QDnpc/dialogs/guard.json` and `plugins/QDnpc/npcs/guard.json`. The example NPC has no saved location; run `/qdnpc npc spawn guard` in-game to place it.
+On first startup QDnpc copies example files to `plugins/QDnpc/quests/first_steps.json`, `plugins/QDnpc/dialogs/guard.json` and `plugins/QDnpc/npcs/guard.json`. The example NPC has no saved location; run `/qdnpc npc spawn guard` in-game to place it. The example dialog `guard` demonstrates a chat conversation followed by the quest menu.
 
 ### Content Files
 
@@ -116,9 +118,32 @@ NPC entities are tagged in their persistent data container with `qdnpc:npc_id`. 
 
 #### Dialog JSON (`dialogs/<id>.json`)
 
+A dialog file can contain `lines` (a chat conversation), `pages` (a GUI menu) or both. When a player interacts with an NPC, the plugin plays `lines` first and then, after `end-delay`, executes root `actions` and opens the menu (unless `open-menu-after-lines` is `false`). Interacting with the NPC again restarts the conversation.
+
 ```json
 {
   "title": {"en": "&8Royal Guard", "ru": "&8Королевский стражник"},
+  "format": "&8[&f%speaker%&8] &7» %text%",
+  "end-delay": 40,
+  "open-menu-after-lines": true,
+  "lines": [
+    {
+      "speaker": "%player_name%",
+      "text": {"en": "Hello! How can I settle in faster?", "ru": "Здравствуйте! Как тут можно поскорее освоиться?"},
+      "delay": 20
+    },
+    "[message] &8[&f%player_name%&8] &7» Thanks!<delay=60>",
+    {
+      "speaker": {"en": "Royal Guard", "ru": "Королевский стражник"},
+      "text": {"en": "Explore the island first.", "ru": "Сначала исследуй остров."},
+      "delay": 100,
+      "sound": "entity.villager.yes",
+      "actions": [{"type": "SOUND", "sound": "entity.experience_orb.pickup"}]
+    },
+    {"text": {"en": "&8[&6&lQuest&8]", "ru": "&8[&6&lЗадание&8]"}, "delay": 140},
+    {"text": {"en": "&7Find the library.", "ru": "&7Найти библиотеку."}, "delay": 140}
+  ],
+  "actions": [{"type": "SOUND", "sound": "entity.experience_orb.pickup"}],
   "start-page": "main",
   "pages": {
     "main": {
@@ -139,10 +164,26 @@ NPC entities are tagged in their persistent data container with `qdnpc:npc_id`. 
 }
 ```
 
+**Conversation (`lines`)**
+
+- `lines` — ordered list of chat lines; at least one of `lines` or `pages` is required.
+- A line is either a string or an object:
+  - String line uses DeluxeMenus-style syntax: optional `[message]` prefix, `&` color codes, inline `<delay=N>` and `<sound=key>` tags (tags are stripped from the shown text). The whole string is sent as-is; it supports `%player%`, `%player_name%` and `%npc%` placeholders.
+  - Object line fields: `text` (required localized text), `speaker` (optional localized text), `delay` (non-negative integer, default `0`), `sound` (optional sound key) and `actions` (optional action object or array executed when the line is shown).
+- `delay` and `<delay=N>` are **absolute ticks from the start of the conversation** (DeluxeMenus-style, 20 ticks = 1 second), not delays between consecutive lines. If a line has a delay lower than the previous line, it is shown at the previous line's time so the order is preserved.
+- When `speaker` is present, the line is formatted with `format` (localized, default `&8[&f%speaker%&8] &7» %text%`): `%speaker%` and `%text%` are replaced with the resolved values. Plain object lines without `speaker` are sent as-is.
+- `%player%` and `%player_name%` are replaced with the viewer's name; `%npc%` is replaced with the localized NPC name when played from an NPC.
+- `end-delay` — ticks to wait after the last line before root `actions` and menu opening (default `20`).
+- `open-menu-after-lines` — whether to open the menu from `pages` after the conversation (default `true`).
+- Root `actions` run after the conversation lines finish. A line or end action such as `OPEN_DIALOG`, `OPEN_QUESTS`, `CLOSE` or a command stops the remaining conversation lines and skips automatic menu opening.
+- Conversations are cancelled when the player quits, when the dialog is reloaded or the plugin is disabled, when a menu is opened, or when the conversation is restarted.
+
+**Menu (`pages`)**
+
 - `title` — fallback dialog title; `start-page` defaults to the page `main` or the first defined page.
 - Page `size` must be 9–54 and a multiple of 9 (default `27`); item `slot` must be inside the page.
 - Item fields: `material` (required item material), `name`, `lore`, `amount` (1–64, default `1`), and optional `actions` (a single action object or an array).
-- Action types:
+- Action types (usable in pages, lines and root `actions`):
   - `OPEN_DIALOG` — `dialog` and optional `page`.
   - `OPEN_QUESTS` — opens the quest menu for the current NPC (or the global quest journal if no NPC context).
   - `ACCEPT_QUEST` / `COMPLETE_QUEST` — `quest` id.
@@ -150,7 +191,7 @@ NPC entities are tagged in their persistent data container with `qdnpc:npc_id`. 
   - `COMMAND` — `command` (optional `as-console`, default `false`); `%player%` is replaced with the player name.
   - `SOUND` — `sound` key, optional `volume` and `pitch` (default `1.0`).
   - `CLOSE` — closes the menu and stops further actions.
-  
+
 Opening a dialog or the quest menu stops the remaining actions of the clicked item.
 
 #### Quest JSON (`quests/<id>.json`)
