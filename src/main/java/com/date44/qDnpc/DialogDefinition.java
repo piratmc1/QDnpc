@@ -9,8 +9,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Immutable dialog definition with optional chat conversation lines and one or
- * more inventory pages.
+ * Immutable dialog definition with optional native dialog conversation lines
+ * and one or more inventory pages.
  */
 public record DialogDefinition(
         String id,
@@ -19,7 +19,6 @@ public record DialogDefinition(
         Map<String, DialogPage> pages,
         List<DialogLine> lines,
         LocalizedText lineFormat,
-        int endDelayTicks,
         boolean openMenuAfterLines,
         List<DialogAction> endActions) {
 
@@ -35,9 +34,6 @@ public record DialogDefinition(
         Objects.requireNonNull(lines, "lines");
         lines = List.copyOf(lines);
         Objects.requireNonNull(lineFormat, "lineFormat");
-        if (endDelayTicks < 0) {
-            throw new IllegalArgumentException("Dialog end delay must not be negative");
-        }
         Objects.requireNonNull(endActions, "endActions");
         endActions = List.copyOf(endActions);
         if (pages.isEmpty() && lines.isEmpty()) {

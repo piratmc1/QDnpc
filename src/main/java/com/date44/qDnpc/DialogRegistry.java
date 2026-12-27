@@ -26,7 +26,6 @@ public final class DialogRegistry {
     private static final int MIN_PAGE_SIZE = 9;
     private static final int MAX_PAGE_SIZE = 54;
     private static final int ROW_SIZE = 9;
-    private static final int DEFAULT_END_DELAY = 20;
     private static final Pattern DELAY_TAG = Pattern.compile(
             "(?i)<delay\\s*=\\s*(\\d+)>");
     private static final Pattern SOUND_TAG = Pattern.compile(
@@ -105,10 +104,6 @@ public final class DialogRegistry {
                 "format",
                 LocalizedText.literal(DialogDefinition.DEFAULT_LINE_FORMAT),
                 context);
-        int endDelay = JsonFiles.intValue(root, "end-delay", DEFAULT_END_DELAY);
-        if (endDelay < 0) {
-            throw new IllegalArgumentException(context + ".end-delay must not be negative");
-        }
         boolean openMenuAfterLines = JsonFiles.booleanValue(
                 root, "open-menu-after-lines", true);
         List<DialogAction> endActions = List.of();
@@ -123,7 +118,6 @@ public final class DialogRegistry {
                 pages,
                 lines,
                 format,
-                endDelay,
                 openMenuAfterLines,
                 endActions);
     }
@@ -139,10 +133,6 @@ public final class DialogRegistry {
             throw new IllegalArgumentException(context + " must be a string or an object");
         }
         JsonObject object = element.getAsJsonObject();
-        int delay = JsonFiles.intValue(object, "delay", 0);
-        if (delay < 0) {
-            throw new IllegalArgumentException(context + ".delay must not be negative");
-        }
         String sound = JsonFiles.string(object, "sound", "").trim();
         LocalizedText speaker = JsonFiles.localized(
                 object, "speaker", LocalizedText.empty(), context);
@@ -154,27 +144,16 @@ public final class DialogRegistry {
         if (object.has("actions") && !object.get("actions").isJsonNull()) {
             actions = parseActions(object.get("actions"), context + ".actions");
         }
-        return new DialogLine(speaker, text, delay, sound, actions);
+        return new DialogLine(speaker, text, sound, actions);
     }
 
     /**
      * Parses a DeluxeMenus-style raw line such as
-     * {@code [message] &8[&f%player_name%&8] &7» Hello<delay=20>}.
+     * {@code [message] &8[&f%player_name%&8] &7» Hello<sound=entity.villager.yes>}.
+     * Legacy {@code <delay=N>} tags are stripped.
      */
     private static DialogLine parseRawLine(String raw, String context) {
         String working = raw == null ? "" : raw.trim();
-        int delay = 0;
-        Matcher delayMatcher = DELAY_TAG.matcher(working);
-        while (delayMatcher.find()) {
-            try {
-                delay = Integer.parseInt(delayMatcher.group(1));
-            } catch (NumberFormatException exception) {
-                throw new IllegalArgumentException(context + " has an invalid delay tag");
-            }
-        }
-        if (delay < 0) {
-            throw new IllegalArgumentException(context + " delay must not be negative");
-        }
         working = DELAY_TAG.matcher(working).replaceAll("");
         String sound = "";
         Matcher soundMatcher = SOUND_TAG.matcher(working);
@@ -191,7 +170,6 @@ public final class DialogRegistry {
         return new DialogLine(
                 LocalizedText.empty(),
                 LocalizedText.literal(working),
-                delay,
                 sound,
                 List.of());
     }
