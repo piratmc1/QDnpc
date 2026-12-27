@@ -169,6 +169,9 @@ public final class ConversationManager implements Listener {
             return;
         }
         DialogLine line = dialog.lines().get(lineIndex);
+        boolean lastLine = lineIndex == dialog.lines().size() - 1;
+        Dialog nativeDialog = buildWindowDialog(viewer, dialog, npc, lineIndex, lastLine, session);
+        viewer.showDialog(nativeDialog);
         playLineSound(viewer, line);
         if (!line.actions().isEmpty()) {
             boolean proceed = plugin.actionExecutor().execute(
@@ -177,15 +180,8 @@ public final class ConversationManager implements Listener {
                     line.actions());
             if (!proceed) {
                 cancel(viewer.getUniqueId());
-                return;
             }
         }
-        if (!isActive(session, viewer)) {
-            return;
-        }
-        boolean lastLine = lineIndex == dialog.lines().size() - 1;
-        Dialog nativeDialog = buildWindowDialog(viewer, dialog, npc, lineIndex, lastLine, session);
-        viewer.showDialog(nativeDialog);
     }
 
     private Dialog buildWindowDialog(

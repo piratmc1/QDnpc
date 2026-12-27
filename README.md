@@ -138,7 +138,8 @@ A dialog file can contain `lines` (a conversation), `pages` (a GUI menu) or both
     {
       "speaker": "%player_name%",
       "text": {"en": "Hello! How can I settle in faster?", "ru": "Здравствуйте! Как тут можно поскорее освоиться?"},
-      "delay": 20
+      "delay": 20,
+      "actions": [{"type": "SOUND", "sound": "entity.villager.yes"}]
     },
     "[message] &8[&f%player_name%&8] &7» Thanks!<delay=40><sound=entity.villager.yes>",
     {
@@ -178,15 +179,15 @@ A dialog file can contain `lines` (a conversation), `pages` (a GUI menu) or both
 - `lines` — ordered list of conversation lines; at least one of `lines` or `pages` is required.
 - A line is either a string or an object:
   - String line uses DeluxeMenus-style syntax: optional `[message]` prefix, `&` color codes, inline `<delay=N>` tags and `<sound=key>` tags (tags are stripped from the shown text). Supports `%player%`, `%player_name%` and `%npc%` placeholders.
-  - Object line fields: `text` (required localized text), `speaker` (optional localized text), `delay` (non-negative absolute ticks from the start of the conversation, default `0`), `sound` (optional sound key) and `actions` (optional action object or array executed when the line is shown).
+  - Object line fields: `text` (required localized text), `speaker` (optional localized text), `delay` (non-negative absolute ticks from the start of the conversation, default `0`), `sound` (optional sound key) and `actions` (optional action object or array executed after the line is shown). Every line can have `actions`, including player lines where `speaker` is `%player_name%` or a localized player name. String lines cannot carry `actions`; use the object form for that.
 - `delay`/`<delay=N>` are **absolute ticks from the start of the conversation** (DeluxeMenus-style, 20 ticks = 1 second), not pauses between consecutive lines; if a line has a smaller delay than the previous line, it is shown at the previous line's time so order is preserved. Delays are used only in `CHAT` and `ACTION_BAR` modes and ignored in `WINDOW` mode.
 - When `speaker` is present, the line is formatted with `format` (localized, default `&8[&f%speaker%&8] &7» %text%`): `%speaker%` and `%text%` are replaced with the resolved values. Plain object lines without `speaker` are shown as-is.
 - `%player%` and `%player_name%` are replaced with the viewer's name; `%npc%` is replaced with the localized NPC name when played from an NPC.
 - **`WINDOW` mode**: lines are shown in the native Minecraft dialog screen. The body accumulates all lines up to the current one and a **Next** button advances to the next line. On the last line:
   - If `pages` exist and `open-menu-after-lines` is `true`, the dialog shows **Continue** (runs root `actions`, closes the native dialog and opens the menu) and **Close** (cancels without opening the menu).
   - Otherwise it shows **Close**, which runs root `actions` and closes the native dialog.
-  - Line sounds and `actions` run when their line is shown; a line action that stops the chain (`OPEN_DIALOG`, `OPEN_QUESTS`, `CLOSE`) closes the dialog and skips remaining steps and automatic menu opening. Closing the native dialog with Escape leaves no pending steps.
-- **`CHAT` mode**: each line is sent to chat at its scheduled tick; the first line with no delay is sent on the next tick. After the last line, the plugin waits `end-delay` ticks, runs root `actions` and then opens the menu if `open-menu-after-lines` is `true` and `pages` exist. Line sounds and `actions` run when the line is sent; a line action that stops the chain cancels the remaining lines and skips automatic menu opening.
+  - Line sounds and `actions` run after their line is shown; a line action that stops the chain (`OPEN_DIALOG`, `OPEN_QUESTS`, `CLOSE`) closes the dialog and skips remaining steps and automatic menu opening. Closing the native dialog with Escape leaves no pending steps.
+- **`CHAT` mode**: each line is sent to chat at its scheduled tick; the first line with no delay is sent on the next tick. After the last line, the plugin waits `end-delay` ticks, runs root `actions` and then opens the menu if `open-menu-after-lines` is `true` and `pages` exist. Line sounds and `actions` run after the line is sent; a line action that stops the chain cancels the remaining lines and skips automatic menu opening.
 - **`ACTION_BAR` mode**: same scheduling, delay and finish behavior as `CHAT`, but each line is displayed in the action bar above the hotbar (`sendActionBar`) instead of chat.
 - `end-delay` — ticks to wait after the last line before root `actions` and menu opening in `CHAT` and `ACTION_BAR` modes (default `20`, must be `>= 0`); ignored in `WINDOW` mode.
 - Root `actions` run when the conversation finishes: via **Continue**/**Close** in `WINDOW`, or after `end-delay` in `CHAT`/`ACTION_BAR`.
@@ -198,16 +199,16 @@ A dialog file can contain `lines` (a conversation), `pages` (a GUI menu) or both
 - `title` — fallback dialog title; `start-page` defaults to the page `main` or the first defined page.
 - Page `size` must be 9–54 and a multiple of 9 (default `27`); item `slot` must be inside the page.
 - Item fields: `material` (required item material), `name`, `lore`, `amount` (1–64, default `1`), and optional `actions` (a single action object or an array).
-- Action types (usable in pages, lines and root `actions`):
+- Action types usable in page items, per-line `lines[].actions`, root `actions`, or as a single action object / array:
   - `OPEN_DIALOG` — `dialog` and optional `page`.
   - `OPEN_QUESTS` — opens the quest menu for the current NPC (or the global quest journal if no NPC context).
   - `ACCEPT_QUEST` / `COMPLETE_QUEST` — `quest` id.
   - `MESSAGE` — `text` (localized text) sent to the player.
   - `COMMAND` — `command` (optional `as-console`, default `false`); `%player%` is replaced with the player name.
   - `SOUND` — `sound` key, optional `volume` and `pitch` (default `1.0`).
-  - `CLOSE` — closes the menu and stops further actions.
+  - `CLOSE` — closes the menu or active native dialog and stops further actions.
 
-Opening a dialog or the quest menu stops the remaining actions of the clicked item.
+`OPEN_DIALOG`, `OPEN_QUESTS` and `CLOSE` stop the remaining actions of the clicked item, line or root list. Per-line actions run in order after the line is shown, including lines where the speaker is the player.
 
 #### Quest JSON (`quests/<id>.json`)
 

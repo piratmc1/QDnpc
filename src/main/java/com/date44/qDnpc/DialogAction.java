@@ -1,7 +1,8 @@
 package com.date44.qDnpc;
 
 /**
- * An action executed when a player clicks a configured dialog item.
+ * An action executed by a dialog menu item, a conversation line or the end
+ * of a conversation.
  */
 public sealed interface DialogAction permits
         DialogAction.OpenDialog,

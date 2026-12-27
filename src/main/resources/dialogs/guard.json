@@ -32,7 +32,13 @@
         "en": "Maybe I can help you with something?",
         "ru": "Может, я могу чем-то помочь вам?"
       },
-      "delay": 100
+      "delay": 100,
+      "actions": [
+        {
+          "type": "SOUND",
+          "sound": "entity.villager.yes"
+        }
+      ]
     },
     {
       "speaker": {
