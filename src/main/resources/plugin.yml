@@ -1,0 +1,6 @@
+name: QDnpc
+version: '${version}'
+
+main: com.date44.qDnpc.QDnpc
+api-version: '26.3'
+load: POSTWORLD
