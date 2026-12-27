@@ -54,6 +54,7 @@ public final class QuestMenu implements Listener {
     }
 
     public void openList(Player viewer, String npcId, int page) {
+        plugin.conversationManager().cancel(viewer.getUniqueId());
         String contextNpcId = npcId == null ? "" : npcId.toLowerCase(Locale.ROOT);
         List<QuestDefinition> quests = questsFor(contextNpcId);
         int totalPages = Math.max(1, (quests.size() + LIST_PAGE_SIZE - 1) / LIST_PAGE_SIZE);
@@ -96,6 +97,7 @@ public final class QuestMenu implements Listener {
     }
 
     public void openDetail(Player viewer, String npcId, String questId, int page) {
+        plugin.conversationManager().cancel(viewer.getUniqueId());
         Optional<QuestDefinition> optional = plugin.quests().find(questId);
         if (optional.isEmpty()) {
             plugin.messages().send(viewer, "quest-unknown", "%quest%", questId);

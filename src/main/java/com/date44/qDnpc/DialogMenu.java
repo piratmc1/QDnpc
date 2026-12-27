@@ -40,6 +40,7 @@ public final class DialogMenu implements Listener {
     }
 
     public void openPage(Player viewer, DialogDefinition dialog, String pageId, String npcId) {
+        plugin.conversationManager().cancel(viewer.getUniqueId());
         String targetPageId = pageId == null || pageId.isBlank()
                 ? dialog.startPage()
                 : pageId.toLowerCase(java.util.Locale.ROOT);

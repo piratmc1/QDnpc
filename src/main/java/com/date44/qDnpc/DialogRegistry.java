@@ -15,6 +15,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Loads dialog definitions from separate JSON files in the dialogs directory.
@@ -24,6 +26,12 @@ public final class DialogRegistry {
     private static final int MIN_PAGE_SIZE = 9;
     private static final int MAX_PAGE_SIZE = 54;
     private static final int ROW_SIZE = 9;
+    private static final int DEFAULT_END_DELAY = 20;
+    private static final Pattern DELAY_TAG = Pattern.compile(
+            "(?i)<delay\\s*=\\s*(\\d+)>");
+    private static final Pattern SOUND_TAG = Pattern.compile(
+            "(?i)<sound\\s*=\\s*([^>\\s]+)>");
+    private static final String MESSAGE_PREFIX = "[message]";
 
     private final Map<String, DialogDefinition> dialogs;
 
@@ -52,37 +60,140 @@ public final class DialogRegistry {
         String context = "dialog '" + id + "'";
         LocalizedText title = JsonFiles.localized(
                 root, "title", LocalizedText.literal(Text.prettyName(id)), context);
-        JsonObject pagesObject = JsonFiles.requiredObject(root, "pages", context);
-        if (pagesObject.size() == 0) {
-            throw new IllegalArgumentException(context + ".pages must not be empty");
-        }
 
         Map<String, DialogPage> pages = new LinkedHashMap<>();
-        for (Map.Entry<String, JsonElement> entry : pagesObject.entrySet()) {
-            String pageId = entry.getKey().toLowerCase(Locale.ROOT);
-            if (pages.containsKey(pageId)) {
-                throw new IllegalArgumentException(context + " has duplicate page '" + pageId + "'");
+        if (root.has("pages") && !root.get("pages").isJsonNull()) {
+            JsonObject pagesObject = JsonFiles.requiredObject(root, "pages", context);
+            for (Map.Entry<String, JsonElement> entry : pagesObject.entrySet()) {
+                String pageId = entry.getKey().toLowerCase(Locale.ROOT);
+                if (pages.containsKey(pageId)) {
+                    throw new IllegalArgumentException(context + " has duplicate page '" + pageId + "'");
+                }
+                if (!entry.getValue().isJsonObject()) {
+                    throw new IllegalArgumentException(context + ".pages." + pageId + " must be an object");
+                }
+                pages.put(
+                        pageId,
+                        parsePage(
+                                entry.getValue().getAsJsonObject(),
+                                title,
+                                context + ".pages." + pageId));
             }
-            if (!entry.getValue().isJsonObject()) {
-                throw new IllegalArgumentException(context + ".pages." + pageId + " must be an object");
+        }
+
+        List<DialogLine> lines = List.of();
+        if (root.has("lines") && !root.get("lines").isJsonNull()) {
+            JsonArray array = JsonFiles.requiredArray(root, "lines", context);
+            List<DialogLine> parsedLines = new ArrayList<>(array.size());
+            for (int index = 0; index < array.size(); index++) {
+                parsedLines.add(parseLine(
+                        array.get(index),
+                        context + ".lines[" + index + "]"));
             }
-            pages.put(
-                    pageId,
-                    parsePage(
-                            entry.getValue().getAsJsonObject(),
-                            title,
-                            context + ".pages." + pageId));
+            lines = List.copyOf(parsedLines);
+        }
+        if (pages.isEmpty() && lines.isEmpty()) {
+            throw new IllegalArgumentException(context + " must have at least one page or line");
         }
 
         String startPage = JsonFiles.string(root, "start-page", "").trim().toLowerCase(Locale.ROOT);
-        if (startPage.isEmpty()) {
+        if (!pages.isEmpty() && startPage.isEmpty()) {
             startPage = pages.containsKey("main") ? "main" : pages.keySet().iterator().next();
         }
-        if (!pages.containsKey(startPage)) {
-            throw new IllegalArgumentException(context + ".start-page '" + startPage
-                    + "' does not exist");
+        LocalizedText format = JsonFiles.localized(
+                root,
+                "format",
+                LocalizedText.literal(DialogDefinition.DEFAULT_LINE_FORMAT),
+                context);
+        int endDelay = JsonFiles.intValue(root, "end-delay", DEFAULT_END_DELAY);
+        if (endDelay < 0) {
+            throw new IllegalArgumentException(context + ".end-delay must not be negative");
         }
-        return new DialogDefinition(id, title, startPage, pages);
+        boolean openMenuAfterLines = JsonFiles.booleanValue(
+                root, "open-menu-after-lines", true);
+        List<DialogAction> endActions = List.of();
+        if (root.has("actions") && !root.get("actions").isJsonNull()) {
+            endActions = parseActions(root.get("actions"), context + ".actions");
+        }
+
+        return new DialogDefinition(
+                id,
+                title,
+                startPage,
+                pages,
+                lines,
+                format,
+                endDelay,
+                openMenuAfterLines,
+                endActions);
+    }
+
+    private static DialogLine parseLine(JsonElement element, String context) {
+        if (element == null || element.isJsonNull()) {
+            throw new IllegalArgumentException(context + " must be a string or an object");
+        }
+        if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isString()) {
+            return parseRawLine(element.getAsString(), context);
+        }
+        if (!element.isJsonObject()) {
+            throw new IllegalArgumentException(context + " must be a string or an object");
+        }
+        JsonObject object = element.getAsJsonObject();
+        int delay = JsonFiles.intValue(object, "delay", 0);
+        if (delay < 0) {
+            throw new IllegalArgumentException(context + ".delay must not be negative");
+        }
+        String sound = JsonFiles.string(object, "sound", "").trim();
+        LocalizedText speaker = JsonFiles.localized(
+                object, "speaker", LocalizedText.empty(), context);
+        LocalizedText text = JsonFiles.requiredLocalized(object, "text", context);
+        if (text.isEmpty()) {
+            throw new IllegalArgumentException(context + ".text must not be empty");
+        }
+        List<DialogAction> actions = List.of();
+        if (object.has("actions") && !object.get("actions").isJsonNull()) {
+            actions = parseActions(object.get("actions"), context + ".actions");
+        }
+        return new DialogLine(speaker, text, delay, sound, actions);
+    }
+
+    /**
+     * Parses a DeluxeMenus-style raw line such as
+     * {@code [message] &8[&f%player_name%&8] &7» Hello<delay=20>}.
+     */
+    private static DialogLine parseRawLine(String raw, String context) {
+        String working = raw == null ? "" : raw.trim();
+        int delay = 0;
+        Matcher delayMatcher = DELAY_TAG.matcher(working);
+        while (delayMatcher.find()) {
+            try {
+                delay = Integer.parseInt(delayMatcher.group(1));
+            } catch (NumberFormatException exception) {
+                throw new IllegalArgumentException(context + " has an invalid delay tag");
+            }
+        }
+        if (delay < 0) {
+            throw new IllegalArgumentException(context + " delay must not be negative");
+        }
+        working = DELAY_TAG.matcher(working).replaceAll("");
+        String sound = "";
+        Matcher soundMatcher = SOUND_TAG.matcher(working);
+        while (soundMatcher.find()) {
+            sound = soundMatcher.group(1);
+        }
+        working = SOUND_TAG.matcher(working).replaceAll("").trim();
+        if (working.regionMatches(true, 0, MESSAGE_PREFIX, 0, MESSAGE_PREFIX.length())) {
+            working = working.substring(MESSAGE_PREFIX.length()).trim();
+        }
+        if (working.isEmpty()) {
+            throw new IllegalArgumentException(context + " must not be empty");
+        }
+        return new DialogLine(
+                LocalizedText.empty(),
+                LocalizedText.literal(working),
+                delay,
+                sound,
+                List.of());
     }
 
     private static DialogPage parsePage(JsonObject object, LocalizedText dialogTitle, String context) {

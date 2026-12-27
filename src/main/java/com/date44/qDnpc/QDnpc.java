@@ -34,6 +34,7 @@ public final class QDnpc extends JavaPlugin {
     private NpcRegistry npcs;
     private QuestStorage storage;
     private QuestService questService;
+    private ConversationManager conversationManager;
     private DialogMenu dialogMenu;
     private QuestMenu questMenu;
     private DialogActionExecutor actionExecutor;
@@ -65,6 +66,7 @@ public final class QDnpc extends JavaPlugin {
 
         questService = new QuestService(this, storage);
         actionExecutor = new DialogActionExecutor(this);
+        conversationManager = new ConversationManager(this);
         dialogMenu = new DialogMenu(this);
         questMenu = new QuestMenu(this);
         npcManager = new NpcManager(this);
@@ -79,6 +81,9 @@ public final class QDnpc extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (conversationManager != null) {
+            conversationManager.cancelAll();
+        }
         if (dialogMenu != null) {
             dialogMenu.closeAll();
         }
@@ -123,6 +128,7 @@ public final class QDnpc extends JavaPlugin {
 
     private void registerListeners() {
         PluginManager manager = Bukkit.getPluginManager();
+        manager.registerEvents(conversationManager, this);
         manager.registerEvents(dialogMenu, this);
         manager.registerEvents(questMenu, this);
         manager.registerEvents(new NpcListener(this), this);
@@ -145,6 +151,7 @@ public final class QDnpc extends JavaPlugin {
                 quests,
                 getLogger());
         questService.clearCache();
+        conversationManager.cancelAll();
         dialogMenu.closeAll();
         questMenu.closeAll();
         npcManager.syncAll();
@@ -180,6 +187,10 @@ public final class QDnpc extends JavaPlugin {
 
     public DialogMenu dialogMenu() {
         return dialogMenu;
+    }
+
+    public ConversationManager conversationManager() {
+        return conversationManager;
     }
 
     public QuestMenu questMenu() {

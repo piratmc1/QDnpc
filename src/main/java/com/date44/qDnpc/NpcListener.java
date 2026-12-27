@@ -62,7 +62,7 @@ public final class NpcListener implements Listener {
             return;
         }
         plugin.questService().onNpcTalk(player, definition.get().id());
-        plugin.dialogMenu().open(player, definition.get());
+        plugin.conversationManager().play(player, definition.get());
     }
 
     @EventHandler

@@ -16,13 +16,14 @@ public final class DialogActionExecutor {
         this.plugin = plugin;
     }
 
-    public void execute(Player viewer, String npcId, List<DialogAction> actions) {
+    public boolean execute(Player viewer, String npcId, List<DialogAction> actions) {
         for (DialogAction action : actions) {
             boolean continueActions = executeOne(viewer, npcId == null ? "" : npcId, action);
             if (!continueActions) {
-                break;
+                return false;
             }
         }
+        return true;
     }
 
     private boolean executeOne(Player viewer, String npcId, DialogAction action) {

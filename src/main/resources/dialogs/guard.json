@@ -3,6 +3,89 @@
     "en": "&8Royal Guard",
     "ru": "&8Королевский стражник"
   },
+  "format": "&8[&f%speaker%&8] &7» %text%",
+  "end-delay": 40,
+  "open-menu-after-lines": true,
+  "lines": [
+    {
+      "speaker": "%player_name%",
+      "text": {
+        "en": "Hello! I have just arrived. How can I get settled in faster?",
+        "ru": "Здравствуйте! Я только приплыл сюда. Как тут можно поскорее освоиться?"
+      },
+      "delay": 20
+    },
+    {
+      "speaker": {
+        "en": "Royal Guard",
+        "ru": "Королевский стражник"
+      },
+      "text": {
+        "en": "Hello. Sorry, I am busy right now, otherwise I would help you.",
+        "ru": "Привет, извини, сейчас занят, так бы помог тебе."
+      },
+      "delay": 60
+    },
+    {
+      "speaker": "%player_name%",
+      "text": {
+        "en": "Maybe I can help you with something?",
+        "ru": "Может, я могу чем-то помочь вам?"
+      },
+      "delay": 100
+    },
+    {
+      "speaker": {
+        "en": "Royal Guard",
+        "ru": "Королевский стражник"
+      },
+      "text": {
+        "en": "Good idea. You can explore our island at the same time.",
+        "ru": "Хорошая идея, заодно и исследуешь наш остров."
+      },
+      "delay": 140
+    },
+    {
+      "speaker": {
+        "en": "Royal Guard",
+        "ru": "Королевский стражник"
+      },
+      "text": {
+        "en": "There is a library nearby. Find Rosie there and tell her I sent you.",
+        "ru": "Тут неподалёку есть библиотека. Найди там Роузи и передай, что ты от меня."
+      },
+      "delay": 180
+    },
+    {
+      "text": {
+        "en": "&8[&6&lQuest&8]",
+        "ru": "&8[&6&lЗадание&8]"
+      },
+      "delay": 220
+    },
+    {
+      "text": {
+        "en": "&7Explore the island and find the library.",
+        "ru": "&7Исследовать остров и найти библиотеку."
+      },
+      "delay": 220
+    },
+    {
+      "text": {
+        "en": "&7Talk to Rosie.",
+        "ru": "&7Поговорить с Роузи."
+      },
+      "delay": 220
+    }
+  ],
+  "actions": [
+    {
+      "type": "SOUND",
+      "sound": "entity.experience_orb.pickup",
+      "volume": 1.0,
+      "pitch": 1.0
+    }
+  ],
   "start-page": "main",
   "pages": {
     "main": {

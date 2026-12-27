@@ -21,7 +21,7 @@ public final class QDnpcCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBCOMMANDS = List.of("reload", "npc", "quest", "dialog");
     private static final List<String> NPC_SUBCOMMANDS = List.of("list", "spawn", "remove");
     private static final List<String> QUEST_SUBCOMMANDS = List.of("list", "give", "complete", "reset");
-    private static final List<String> DIALOG_SUBCOMMANDS = List.of("open");
+    private static final List<String> DIALOG_SUBCOMMANDS = List.of("open", "play");
 
     private final QDnpc plugin;
 
@@ -295,15 +295,12 @@ public final class QDnpcCommand implements CommandExecutor, TabCompleter {
     }
 
     private void dialog(CommandSender sender, String[] args) {
-        if (args.length < 2) {
-            plugin.messages().send(sender, "usage");
-            return;
-        }
-        if (!"open".equalsIgnoreCase(args[1])) {
-            plugin.messages().send(sender, "usage");
-            return;
-        }
         if (args.length < 4) {
+            plugin.messages().send(sender, "usage");
+            return;
+        }
+        String action = args[1].toLowerCase(Locale.ROOT);
+        if (!"open".equals(action) && !"play".equals(action)) {
             plugin.messages().send(sender, "usage");
             return;
         }
@@ -315,6 +312,15 @@ public final class QDnpcCommand implements CommandExecutor, TabCompleter {
         Optional<DialogDefinition> dialog = plugin.dialogs().find(dialogId);
         if (dialog.isEmpty()) {
             plugin.messages().send(sender, "dialog-unknown", "%dialog%", args[3]);
+            return;
+        }
+        if ("play".equals(action) || !dialog.get().hasPages()) {
+            plugin.conversationManager().play(target, dialog.get());
+            plugin.messages().send(
+                    sender,
+                    "dialog-played",
+                    "%dialog%", dialog.get().title().resolve(plugin.localization(), sender),
+                    "%player%", target.getName());
             return;
         }
         plugin.dialogMenu().open(target, dialog.get());
@@ -372,7 +378,7 @@ public final class QDnpcCommand implements CommandExecutor, TabCompleter {
                         ? plugin.npcs().ids()
                         : List.of(), args[2]);
                 case "quest" -> filter(onlinePlayers(), args[2]);
-                case "dialog" -> "open".equalsIgnoreCase(args[1])
+                case "dialog" -> DIALOG_SUBCOMMANDS.contains(args[1].toLowerCase(Locale.ROOT))
                         ? filter(onlinePlayers(), args[2])
                         : List.of();
                 default -> List.of();
@@ -381,7 +387,7 @@ public final class QDnpcCommand implements CommandExecutor, TabCompleter {
         if (args.length == 4) {
             return switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "quest" -> filter(plugin.quests().ids(), args[3]);
-                case "dialog" -> "open".equalsIgnoreCase(args[1])
+                case "dialog" -> DIALOG_SUBCOMMANDS.contains(args[1].toLowerCase(Locale.ROOT))
                         ? filter(plugin.dialogs().ids(), args[3])
                         : List.of();
                 default -> List.of();
