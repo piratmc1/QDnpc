@@ -4,3 +4,21 @@ version: '${version}'
 main: com.date44.qDnpc.QDnpc
 api-version: '26.3'
 load: POSTWORLD
+depend:
+  - MCore
+
+commands:
+  qdnpc:
+    description: Manage QDnpc NPCs, dialogs and quests
+    usage: /qdnpc <reload|npc|quest|dialog>
+  quests:
+    description: Opens the quest journal
+    usage: /quests
+
+permissions:
+  qdnpc.use:
+    description: Allows interacting with NPCs and opening the quest journal
+    default: true
+  qdnpc.admin:
+    description: Allows managing NPCs, dialogs, quests and reloading the plugin
+    default: op

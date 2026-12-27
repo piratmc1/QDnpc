@@ -1,0 +1,47 @@
+{
+  "name": {
+    "en": "First Steps",
+    "ru": "Первые шаги"
+  },
+  "description": [
+    {
+      "en": "Prove yourself to the guard: deal with the undead and gather wood.",
+      "ru": "Докажи стражнику, что готов: разберись с нежитью и заготовь древесину."
+    }
+  ],
+  "icon": "IRON_SWORD",
+  "objectives": [
+    {
+      "type": "KILL",
+      "entity": "ZOMBIE",
+      "amount": 3,
+      "label": {
+        "en": "Zombies",
+        "ru": "Зомби"
+      }
+    },
+    {
+      "type": "BREAK_BLOCK",
+      "material": "OAK_LOG",
+      "amount": 5,
+      "label": {
+        "en": "Oak logs",
+        "ru": "Дубовые брёвна"
+      }
+    }
+  ],
+  "rewards": [
+    {
+      "type": "EXPERIENCE",
+      "amount": 50
+    },
+    {
+      "type": "ITEM",
+      "material": "BREAD",
+      "amount": 3
+    }
+  ],
+  "prerequisites": [],
+  "repeatable": false,
+  "cooldown-seconds": 0
+}

@@ -1,0 +1,17 @@
+{
+  "name": {
+    "en": "&6Royal Guard",
+    "ru": "&6Королевский стражник"
+  },
+  "dialog": "guard",
+  "quests": [
+    "first_steps"
+  ],
+  "entity-type": "MANNEQUIN",
+  "skin": "Steve",
+  "description": {
+    "en": "&7Guard of the capital",
+    "ru": "&7Стражник столицы"
+  },
+  "glow": false
+}

@@ -1,0 +1,25 @@
+# QDnpc configuration.
+#
+# NPCs, dialogs and quests are loaded from JSON files:
+#   plugins/QDnpc/npcs/<id>.json
+#   plugins/QDnpc/dialogs/<id>.json
+#   plugins/QDnpc/quests/<id>.json
+#
+# Player messages are loaded from the shared MCore language files
+# (plugins/MCore/lang/<code>.yml, section "qdnpc"). Optional per-plugin
+# overrides can be added under a "messages" section; values there take
+# precedence over the shared translations.
+
+settings:
+  # Spawns and restores configured NPCs automatically when their chunks load.
+  auto-spawn-npcs: true
+
+  # Default entity type for NPCs without "entity-type". MANNEQUIN supports
+  # skins and descriptions; any living entity type can be used instead.
+  default-npc-entity-type: MANNEQUIN
+
+  # Sends a message to players whenever a quest objective advances.
+  quest-progress-notifications: true
+
+  # Maximum number of active quests per player. 0 means unlimited.
+  max-active-quests: 0

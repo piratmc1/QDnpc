@@ -1,0 +1,89 @@
+{
+  "title": {
+    "en": "&8Royal Guard",
+    "ru": "&8Королевский стражник"
+  },
+  "start-page": "main",
+  "pages": {
+    "main": {
+      "title": {
+        "en": "&8Royal Guard",
+        "ru": "&8Королевский стражник"
+      },
+      "size": 27,
+      "items": [
+        {
+          "slot": 11,
+          "material": "WRITABLE_BOOK",
+          "name": {
+            "en": "&eQuests",
+            "ru": "&eКвесты"
+          },
+          "lore": [
+            {
+              "en": "&7View available quests.",
+              "ru": "&7Посмотреть доступные квесты."
+            }
+          ],
+          "actions": [
+            {
+              "type": "OPEN_QUESTS"
+            }
+          ]
+        },
+        {
+          "slot": 13,
+          "material": "IRON_SWORD",
+          "name": {
+            "en": "&eFirst Steps",
+            "ru": "&eПервые шаги"
+          },
+          "lore": [
+            {
+              "en": "&7Accept the first quest.",
+              "ru": "&7Взять первый квест."
+            }
+          ],
+          "actions": [
+            {
+              "type": "ACCEPT_QUEST",
+              "quest": "first_steps"
+            },
+            {
+              "type": "SOUND",
+              "sound": "entity.experience_orb.pickup",
+              "volume": 1.0,
+              "pitch": 1.0
+            },
+            {
+              "type": "CLOSE"
+            }
+          ]
+        },
+        {
+          "slot": 15,
+          "material": "EMERALD",
+          "name": {
+            "en": "&aTurn in: First Steps",
+            "ru": "&aСдать: Первые шаги"
+          },
+          "lore": [
+            {
+              "en": "&7Turn in the completed quest.",
+              "ru": "&7Сдать выполненный квест."
+            }
+          ],
+          "actions": [
+            {
+              "type": "COMPLETE_QUEST",
+              "quest": "first_steps"
+            },
+            {
+              "type": "CLOSE"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

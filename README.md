@@ -1,0 +1,243 @@
+# QDnpc
+
+**QDnpc** is an NPC, dialog and quest plugin for Minecraft servers running Paper.
+
+The plugin lets administrators create NPCs with inventory-based dialogs, define quests with objectives and rewards, and lets players accept quests from NPCs and turn them in through a quest menu. All player messages are localized through MCore.
+
+## Features
+
+- **Configurable NPCs** — Define NPCs in JSON files with an entity type, localized name, dialog, quest list, optional skin and description, and optional saved location.
+- **Mannequin Support** — NPCs default to Paper's `MANNEQUIN` entity with immovable bodies and optional skins; any living entity type can be configured instead.
+- **NPC Protection** — NPC entities are persistent, silent, invulnerable, non-collidable and protected from damage, fire, targeting, teleportation and death drops.
+- **Inventory Dialogs** — Build paginated dialogs from JSON with configurable pages, slots, items, localized names and lore.
+- **Dialog Actions** — Open other dialogs, open the quest menu, accept or complete quests, send messages, run commands, play sounds or close the menu.
+- **Dynamic Quest Menu** — Shows quest availability, objectives, progress, rewards and Accept/Complete buttons; `/quests` opens the full quest journal.
+- **Quest Objectives** — Kill entities, break blocks, collect items from the player's inventory and talk to NPCs.
+- **Quest Rewards** — Experience, items and console commands with `%player%`.
+- **Prerequisites, Repeatable Quests and Cooldowns** — Control quest unlock order and repeatable quest timing.
+- **Localized Content and Messages** — Dialog and quest content supports per-language values; plugin messages come from MCore language files.
+- **Shared SQLite Storage** — Player quest progress is stored through MCore in `plugins/MCore/mcore.db`.
+
+## Requirements
+
+- Paper server compatible with plugin API `26.3`.
+- Java 25.
+- MCore installed and enabled before QDnpc.
+
+## Permissions
+
+| Permission | Default | Description |
+|---|---|---|
+| `qdnpc.use` | `true` | Allows interacting with NPCs and opening the quest journal with `/quests`. |
+| `qdnpc.admin` | `op` | Allows using `/qdnpc` to reload content, manage NPCs, quests and open dialogs. |
+
+## Commands
+
+| Command | Permission | Description |
+|---|---|---|
+| `/quests` | `qdnpc.use` | Opens the player's quest journal. |
+| `/qdnpc reload` | `qdnpc.admin` | Reloads `config.yml` and all NPC, dialog and quest JSON files and reconciles NPC entities. |
+| `/qdnpc npc list` | `qdnpc.admin` | Lists configured NPCs with their type, dialog, quests and saved location. |
+| `/qdnpc npc spawn <id>` | `qdnpc.admin` | Spawns the NPC at its saved location. If no location is saved yet, the executing player's location is written to the NPC JSON file. |
+| `/qdnpc npc remove <id>` | `qdnpc.admin` | Removes all spawned entities of the NPC and deletes its JSON definition file. |
+| `/qdnpc quest list` | `qdnpc.admin` | Lists configured quests and their objective counts. |
+| `/qdnpc quest give <player> <quest>` | `qdnpc.admin` | Starts the quest for an online player, ignoring prerequisites, limits and cooldowns. |
+| `/qdnpc quest complete <player> <quest>` | `qdnpc.admin` | Completes the quest for an online player, consumes collection items and grants rewards. |
+| `/qdnpc quest reset <player> <quest>` | `qdnpc.admin` | Deletes the player's saved state and progress for the quest. |
+| `/qdnpc dialog open <player> <dialog>` | `qdnpc.admin` | Opens the specified dialog for an online player. |
+
+`/qdnpc` supports tab completion for subcommands, NPC ids, quest ids, dialog ids and online player names.
+
+## Configuration
+
+`plugins/QDnpc/config.yml`:
+
+```yaml
+# Spawns and restores configured NPCs automatically when their chunks load.
+settings:
+  auto-spawn-npcs: true
+
+  # Default entity type for NPCs without "entity-type".
+  default-npc-entity-type: MANNEQUIN
+
+  # Sends a message to players whenever a quest objective advances.
+  quest-progress-notifications: true
+
+  # Maximum number of active quests per player. 0 means unlimited.
+  max-active-quests: 0
+```
+
+- `auto-spawn-npcs` — when `true`, NPCs with a saved location are spawned or restored when their chunk loads and duplicates are removed. When `false`, existing NPC entities are kept if valid, but missing NPCs are not restored automatically.
+- `default-npc-entity-type` — entity type used when an NPC JSON file has no `entity-type`. Must be a spawnable living entity. Default: `MANNEQUIN`.
+- `quest-progress-notifications` — sends a chat message whenever an active quest objective advances.
+- `max-active-quests` — maximum number of simultaneous active quests per player; `0` means unlimited.
+
+Player-facing messages are loaded from the shared MCore language files (`plugins/MCore/lang/<code>.yml`, section `qdnpc`). Optional per-plugin overrides can be added under `messages.<key>` in `config.yml`; they take precedence over the shared translations.
+
+On first startup QDnpc copies example files to `plugins/QDnpc/quests/first_steps.json`, `plugins/QDnpc/dialogs/guard.json` and `plugins/QDnpc/npcs/guard.json`. The example NPC has no saved location; run `/qdnpc npc spawn guard` in-game to place it.
+
+### Content Files
+
+NPCs, dialogs and quests are loaded from separate JSON files in `plugins/QDnpc/npcs/`, `plugins/QDnpc/dialogs/` and `plugins/QDnpc/quests/`. The file name (without `.json`) is the id used by commands and references; ids are case-insensitive. Invalid files are logged and skipped during reload.
+
+A **localized text** value is either a plain string or a language object, for example `"Hello"` or `{"en": "Hello", "ru": "Привет"}`. Resolution uses the player's language, then `default-language` from MCore, then `en`, then any available value. Strings support `&` color codes. Description and lore fields accept either a single localized text or an array of localized texts.
+
+#### NPC JSON (`npcs/<id>.json`)
+
+```json
+{
+  "name": {"en": "&6Royal Guard", "ru": "&6Королевский стражник"},
+  "dialog": "guard",
+  "quests": ["first_steps"],
+  "entity-type": "MANNEQUIN",
+  "skin": "Steve",
+  "description": {"en": "&7Guard of the capital", "ru": "&7Стражник столицы"},
+  "glow": false,
+  "location": {
+    "world": "world",
+    "x": 100.5,
+    "y": 65.0,
+    "z": -20.5,
+    "yaw": 0.0,
+    "pitch": 0.0
+  }
+}
+```
+
+- `name` — localized NPC name (defaults to the id in title case).
+- `dialog` — required id of an existing dialog.
+- `quests` — list of quest ids shown in this NPC's quest menu; unknown quest ids are logged and skipped.
+- `entity-type` — optional living entity type; defaults to `settings.default-npc-entity-type`.
+- `skin` — optional player name used as the Mannequin skin (up to 16 characters); `description` is the optional Mannequin description.
+- `glow` — optional glowing outline, default `false`.
+- `location` — optional saved spawn location; written automatically by `/qdnpc npc spawn <id>` when missing.
+
+NPC entities are tagged in their persistent data container with `qdnpc:npc_id`. NPCs are matched to definitions by that tag and entity type; stale or duplicate NPC entities are removed automatically on reload and when chunks load.
+
+#### Dialog JSON (`dialogs/<id>.json`)
+
+```json
+{
+  "title": {"en": "&8Royal Guard", "ru": "&8Королевский стражник"},
+  "start-page": "main",
+  "pages": {
+    "main": {
+      "title": {"en": "&8Royal Guard", "ru": "&8Королевский стражник"},
+      "size": 27,
+      "items": [
+        {
+          "slot": 11,
+          "material": "WRITABLE_BOOK",
+          "name": {"en": "&eQuests", "ru": "&eКвесты"},
+          "lore": [{"en": "&7View available quests.", "ru": "&7Посмотреть доступные квесты."}],
+          "amount": 1,
+          "actions": [{"type": "OPEN_QUESTS"}]
+        }
+      ]
+    }
+  }
+}
+```
+
+- `title` — fallback dialog title; `start-page` defaults to the page `main` or the first defined page.
+- Page `size` must be 9–54 and a multiple of 9 (default `27`); item `slot` must be inside the page.
+- Item fields: `material` (required item material), `name`, `lore`, `amount` (1–64, default `1`), and optional `actions` (a single action object or an array).
+- Action types:
+  - `OPEN_DIALOG` — `dialog` and optional `page`.
+  - `OPEN_QUESTS` — opens the quest menu for the current NPC (or the global quest journal if no NPC context).
+  - `ACCEPT_QUEST` / `COMPLETE_QUEST` — `quest` id.
+  - `MESSAGE` — `text` (localized text) sent to the player.
+  - `COMMAND` — `command` (optional `as-console`, default `false`); `%player%` is replaced with the player name.
+  - `SOUND` — `sound` key, optional `volume` and `pitch` (default `1.0`).
+  - `CLOSE` — closes the menu and stops further actions.
+  
+Opening a dialog or the quest menu stops the remaining actions of the clicked item.
+
+#### Quest JSON (`quests/<id>.json`)
+
+```json
+{
+  "name": {"en": "First Steps", "ru": "Первые шаги"},
+  "description": [{"en": "Prove yourself to the guard.", "ru": "Докажи стражнику, что готов."}],
+  "icon": "IRON_SWORD",
+  "objectives": [
+    {"type": "KILL", "entity": "ZOMBIE", "amount": 3, "label": {"en": "Zombies", "ru": "Зомби"}},
+    {"type": "BREAK_BLOCK", "material": "OAK_LOG", "amount": 5},
+    {"type": "COLLECT_ITEM", "material": "WHEAT", "amount": 16, "consume": true},
+    {"type": "TALK_NPC", "npc": "guard", "amount": 1}
+  ],
+  "rewards": [
+    {"type": "EXPERIENCE", "amount": 50},
+    {"type": "ITEM", "material": "BREAD", "amount": 3},
+    {"type": "COMMAND", "command": "give %player% diamond 1"}
+  ],
+  "prerequisites": ["other_quest"],
+  "repeatable": false,
+  "cooldown-seconds": 0
+}
+```
+
+- `name`, `description` and `icon` (default `BOOK`) control how the quest appears in menus.
+- At least one objective is required. Each objective has `type`, optional `amount` (default `1`) and optional `label`; the label defaults to a readable name of the target.
+  - `KILL` — `entity` entity type.
+  - `BREAK_BLOCK` — `material` block material.
+  - `COLLECT_ITEM` — `material` item material; progress is counted from the player's inventory and `consume` (default `true`) removes the required items on turn-in.
+  - `TALK_NPC` — `npc` NPC id; talking to that NPC advances the objective.
+- Reward types: `EXPERIENCE` (`amount`), `ITEM` (`material`, optional `amount`, default `1`) and `COMMAND` (`command` run from the console with `%player%`).
+- `prerequisites` lists quest ids that must be completed before this quest becomes available.
+- `repeatable` allows accepting the quest again after completion; `cooldown-seconds` sets the delay after turn-in before it becomes available again.
+- Quest availability states shown in the menu: locked, available, active, ready, completed and cooldown.
+
+### Storage
+
+QDnpc does not create its own database. Quest states are stored through MCore in the shared SQLite database (`plugins/MCore/mcore.db`) in the `qdnpc_player_quests` table:
+
+| Column | Meaning |
+|---|---|
+| `player_uuid`, `quest_id` | Composite primary key. |
+| `state` | `ACTIVE` or `COMPLETED`. |
+| `progress` | JSON array of objective progress counts. |
+| `completions` | Number of completed turn-ins. |
+| `accepted_at`, `completed_at` | Timestamps in milliseconds. |
+
+NPC entities are stored in the world save with their `qdnpc:npc_id` persistent data tag.
+
+## Compatibility
+
+- Minecraft server software: Paper
+- Platform: Bukkit / Paper plugin API
+- Storage: SQLite via MCore
+- Hooks: none required (optional `PlaceholderAPI` is not used)
+- Developed primarily for the Minecraft and Paper version used by the PiratMC server. Compatibility with other versions is not guaranteed, but contributions and community testing are welcome.
+
+## Purpose
+
+QDnpc is designed for servers that need configurable NPCs with interactive GUI dialogs and a JSON-driven quest system without writing Java code or installing separate menu and quest plugins for every change. It is useful for RPG-style hubs, quest chains, repeatable daily tasks and guide NPCs.
+
+## Build
+
+Java 25 and Gradle are required. MCore is a separate repository; clone both projects side by side and build MCore first, then QDnpc:
+
+```bash
+git clone https://github.com/piratmc1/MCore.git
+git clone <QDnpc-repository-URL>
+
+cd MCore
+gradle build
+
+cd ../QDnpc
+gradle build
+```
+
+The QDnpc JAR is created in `build/libs/`. Install both the MCore JAR and the QDnpc JAR on your server.
+
+## License
+
+See the repository's license file for usage and distribution terms.
+
+Created and maintained by Date44.
+
+Copyright (c) 2026 Date44.
+
+Licensed under the GNU General Public License v3.0.
+See [LICENSE](LICENSE) for details.
