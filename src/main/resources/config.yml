@@ -18,6 +18,12 @@ settings:
   # skins and descriptions; any living entity type can be used instead.
   default-npc-entity-type: MANNEQUIN
 
+  # How dialog lines are shown: WINDOW uses the native Paper dialog screen,
+  # CHAT sends lines to chat, ACTION_BAR shows lines in the action bar above
+  # the hotbar. CHAT and ACTION_BAR use the configured line delays. A dialog
+  # JSON file can override this with "display": "WINDOW", "CHAT" or "ACTION_BAR".
+  dialog-display: WINDOW
+
   # Sends a message to players whenever a quest objective advances.
   quest-progress-notifications: true
 

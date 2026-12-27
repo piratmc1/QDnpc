@@ -14,6 +14,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -25,9 +26,8 @@ import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * Plays dialog conversations inside the native Paper/Minecraft dialog screen.
- * Lines are shown one by one in the dialog body and advanced with action
- * buttons; the optional inventory menu is opened after the conversation ends.
+ * Plays dialog conversations in the native Paper/Minecraft dialog screen,
+ * in chat or in the action bar, followed by the optional inventory menu.
  */
 public final class ConversationManager implements Listener {
     private static final int BUTTON_WIDTH = 150;
@@ -68,12 +68,41 @@ public final class ConversationManager implements Listener {
             }
             return;
         }
-        Session session = new Session();
+        Session session = new Session(dialog.display());
         active.put(playerId, session);
-        showStep(session, viewer, dialog, npc, 0);
+        if (dialog.display() == DialogMode.WINDOW) {
+            showWindowStep(session, viewer, dialog, npc, 0);
+        } else {
+            startTimed(session, viewer, dialog, npc);
+        }
     }
 
-    private void showStep(
+    private void startTimed(
+            Session session,
+            Player viewer,
+            DialogDefinition dialog,
+            NpcDefinition npc) {
+        int previousTime = 0;
+        for (int index = 0; index < dialog.lines().size(); index++) {
+            DialogLine line = dialog.lines().get(index);
+            int time = Math.max(previousTime, line.delayTicks());
+            previousTime = time;
+            int lineIndex = index;
+            BukkitTask task = Bukkit.getScheduler().runTaskLater(
+                    plugin,
+                    () -> showTimedLine(session, viewer, dialog, npc, lineIndex),
+                    time);
+            session.addTask(task);
+        }
+        int finishTime = previousTime + dialog.endDelayTicks();
+        BukkitTask finishTask = Bukkit.getScheduler().runTaskLater(
+                plugin,
+                () -> finishTimed(session, viewer, dialog, npc),
+                finishTime);
+        session.addTask(finishTask);
+    }
+
+    private void showTimedLine(
             Session session,
             Player viewer,
             DialogDefinition dialog,
@@ -83,16 +112,64 @@ public final class ConversationManager implements Listener {
             return;
         }
         DialogLine line = dialog.lines().get(lineIndex);
-        if (!line.sound().isBlank()) {
-            try {
-                viewer.playSound(viewer.getLocation(), line.sound(), 1.0f, 1.0f);
-            } catch (RuntimeException exception) {
-                plugin.getLogger().log(
-                        Level.WARNING,
-                        "Could not play dialog line sound '" + line.sound() + "'",
-                        exception);
+        String format = dialog.lineFormat().resolve(plugin.localization(), viewer);
+        Component message = lineComponent(viewer, dialog, npc, format, lineIndex);
+        if (dialog.display() == DialogMode.ACTION_BAR) {
+            viewer.sendActionBar(message);
+        } else {
+            viewer.sendMessage(message);
+        }
+        playLineSound(viewer, line);
+        if (!line.actions().isEmpty()) {
+            boolean proceed = plugin.actionExecutor().execute(
+                    viewer,
+                    npc == null ? "" : npc.id(),
+                    line.actions());
+            if (!proceed) {
+                cancel(viewer.getUniqueId());
             }
         }
+    }
+
+    private void finishTimed(
+            Session session,
+            Player viewer,
+            DialogDefinition dialog,
+            NpcDefinition npc) {
+        if (!isActive(session, viewer)) {
+            return;
+        }
+        active.remove(viewer.getUniqueId());
+        session.cancelTasks();
+        if (!dialog.endActions().isEmpty()) {
+            boolean proceed = plugin.actionExecutor().execute(
+                    viewer,
+                    npc == null ? "" : npc.id(),
+                    dialog.endActions());
+            if (!proceed) {
+                return;
+            }
+        }
+        if (dialog.hasPages() && dialog.openMenuAfterLines()) {
+            plugin.dialogMenu().openPage(
+                    viewer,
+                    dialog,
+                    dialog.startPage(),
+                    npc == null ? "" : npc.id());
+        }
+    }
+
+    private void showWindowStep(
+            Session session,
+            Player viewer,
+            DialogDefinition dialog,
+            NpcDefinition npc,
+            int lineIndex) {
+        if (!isActive(session, viewer)) {
+            return;
+        }
+        DialogLine line = dialog.lines().get(lineIndex);
+        playLineSound(viewer, line);
         if (!line.actions().isEmpty()) {
             boolean proceed = plugin.actionExecutor().execute(
                     viewer,
@@ -107,11 +184,11 @@ public final class ConversationManager implements Listener {
             return;
         }
         boolean lastLine = lineIndex == dialog.lines().size() - 1;
-        Dialog nativeDialog = buildDialog(viewer, dialog, npc, lineIndex, lastLine, session);
+        Dialog nativeDialog = buildWindowDialog(viewer, dialog, npc, lineIndex, lastLine, session);
         viewer.showDialog(nativeDialog);
     }
 
-    private Dialog buildDialog(
+    private Dialog buildWindowDialog(
             Player viewer,
             DialogDefinition dialog,
             NpcDefinition npc,
@@ -140,7 +217,7 @@ public final class ConversationManager implements Listener {
                     "dialog-button-next",
                     DialogAction.customClick(
                             (response, audience) -> runSync(() ->
-                                    advance(session, viewer, dialog, npc, lineIndex + 1)),
+                                    advanceWindow(session, viewer, dialog, npc, lineIndex + 1)),
                             callbackOptions()));
             type = DialogType.notice(next);
         } else if (dialog.hasPages() && dialog.openMenuAfterLines()) {
@@ -149,7 +226,7 @@ public final class ConversationManager implements Listener {
                     "dialog-button-continue",
                     DialogAction.customClick(
                             (response, audience) -> runSync(() ->
-                                    finish(session, viewer, dialog, npc)),
+                                    finishWindow(session, viewer, dialog, npc)),
                             callbackOptions()));
             ActionButton closeButton = button(
                     viewer,
@@ -165,7 +242,7 @@ public final class ConversationManager implements Listener {
                     "dialog-button-close",
                     DialogAction.customClick(
                             (response, audience) -> runSync(() ->
-                                    finish(session, viewer, dialog, npc)),
+                                    finishWindow(session, viewer, dialog, npc)),
                             callbackOptions()));
             type = DialogType.notice(closeButton);
         }
@@ -186,7 +263,7 @@ public final class ConversationManager implements Listener {
                 .build();
     }
 
-    private void advance(
+    private void advanceWindow(
             Session session,
             Player viewer,
             DialogDefinition dialog,
@@ -196,13 +273,13 @@ public final class ConversationManager implements Listener {
             return;
         }
         if (nextLineIndex >= dialog.lines().size()) {
-            finish(session, viewer, dialog, npc);
+            finishWindow(session, viewer, dialog, npc);
             return;
         }
-        showStep(session, viewer, dialog, npc, nextLineIndex);
+        showWindowStep(session, viewer, dialog, npc, nextLineIndex);
     }
 
-    private void finish(
+    private void finishWindow(
             Session session,
             Player viewer,
             DialogDefinition dialog,
@@ -211,6 +288,7 @@ public final class ConversationManager implements Listener {
             return;
         }
         active.remove(viewer.getUniqueId());
+        session.cancelTasks();
         viewer.closeDialog();
         if (!dialog.endActions().isEmpty()) {
             boolean proceed = plugin.actionExecutor().execute(
@@ -227,6 +305,20 @@ public final class ConversationManager implements Listener {
                     dialog,
                     dialog.startPage(),
                     npc == null ? "" : npc.id());
+        }
+    }
+
+    private void playLineSound(Player viewer, DialogLine line) {
+        if (line.sound().isBlank()) {
+            return;
+        }
+        try {
+            viewer.playSound(viewer.getLocation(), line.sound(), 1.0f, 1.0f);
+        } catch (RuntimeException exception) {
+            plugin.getLogger().log(
+                    Level.WARNING,
+                    "Could not play dialog line sound '" + line.sound() + "'",
+                    exception);
         }
     }
 
@@ -276,6 +368,10 @@ public final class ConversationManager implements Listener {
         if (session == null) {
             return;
         }
+        session.cancelTasks();
+        if (session.mode() != DialogMode.WINDOW) {
+            return;
+        }
         Player player = Bukkit.getPlayer(playerId);
         if (player != null && player.isOnline()) {
             player.closeDialog();
@@ -290,9 +386,30 @@ public final class ConversationManager implements Listener {
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        active.remove(event.getPlayer().getUniqueId());
+        cancel(event.getPlayer().getUniqueId());
     }
 
     private static final class Session {
+        private final DialogMode mode;
+        private final List<BukkitTask> tasks = new ArrayList<>();
+
+        private Session(DialogMode mode) {
+            this.mode = mode;
+        }
+
+        private DialogMode mode() {
+            return mode;
+        }
+
+        private void addTask(BukkitTask task) {
+            tasks.add(task);
+        }
+
+        private void cancelTasks() {
+            for (BukkitTask task : tasks) {
+                task.cancel();
+            }
+            tasks.clear();
+        }
     }
 }

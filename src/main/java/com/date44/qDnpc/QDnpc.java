@@ -142,7 +142,10 @@ public final class QDnpc extends JavaPlugin {
         reloadConfig();
         settings = PluginSettings.load(getConfig(), getLogger());
         messages = core.localization().forPlugin(NAMESPACE, getConfig());
-        dialogs = DialogRegistry.load(new File(getDataFolder(), "dialogs"), getLogger());
+        dialogs = DialogRegistry.load(
+                new File(getDataFolder(), "dialogs"),
+                settings.dialogDisplay(),
+                getLogger());
         quests = QuestRegistry.load(new File(getDataFolder(), "quests"), getLogger());
         npcs = NpcRegistry.load(
                 new File(getDataFolder(), "npcs"),

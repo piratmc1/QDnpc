@@ -2,14 +2,15 @@
 
 **QDnpc** is an NPC, dialog and quest plugin for Minecraft servers running Paper.
 
-The plugin lets administrators create NPCs with dialog conversations in the native Minecraft dialog screen and inventory-based menus, define quests with objectives and rewards, and lets players accept quests from NPCs and turn them in through a quest menu. All player messages are localized through MCore.
+The plugin lets administrators create NPCs with dialog conversations in the native Minecraft dialog screen, in chat or in the action bar, and with inventory-based menus, define quests with objectives and rewards, and lets players accept quests from NPCs and turn them in through a quest menu. All player messages are localized through MCore.
 
 ## Features
 
 - **Configurable NPCs** — Define NPCs in JSON files with an entity type, localized name, dialog, quest list, optional skin and description, and optional saved location.
 - **Mannequin Support** — NPCs default to Paper's `MANNEQUIN` entity with immovable bodies and optional skins; any living entity type can be configured instead.
 - **NPC Protection** — NPC entities are persistent, silent, invulnerable, non-collidable and protected from damage, fire, targeting, teleportation and death drops.
-- **Native Dialog Conversations** — Show sequential dialogue lines in the native Minecraft/Paper dialog screen (`showDialog`) with speaker formatting, sounds, actions, placeholders, a **Next** button for each line and **Continue**/**Close** buttons on the last line.
+- **Selectable Conversation Display** — Show sequential dialogue lines in the native Minecraft/Paper dialog screen (`showDialog`) with **Next**/**Continue**/**Close** buttons, in chat, or in the action bar above the hotbar. Choose `WINDOW`, `CHAT` or `ACTION_BAR` globally in `config.yml` or per dialog in JSON.
+- **Timed Conversations** — In `CHAT` and `ACTION_BAR` modes lines use DeluxeMenus-style absolute `delay`/`<delay=N>` ticks and `end-delay`, with speaker formatting, sounds, actions, placeholders and optional menu opening.
 - **Inventory Dialogs** — Build paginated inventory menus from JSON with configurable pages, slots, items, localized names and lore, opened after the conversation or directly.
 - **Dialog Actions** — Open other dialogs, open the quest menu, accept or complete quests, send messages, run commands, play sounds or close the menu.
 - **Dynamic Quest Menu** — Shows quest availability, objectives, progress, rewards and Accept/Complete buttons; `/quests` opens the full quest journal.
@@ -45,8 +46,8 @@ The plugin lets administrators create NPCs with dialog conversations in the nati
 | `/qdnpc quest give <player> <quest>` | `qdnpc.admin` | Starts the quest for an online player, ignoring prerequisites, limits and cooldowns. |
 | `/qdnpc quest complete <player> <quest>` | `qdnpc.admin` | Completes the quest for an online player, consumes collection items and grants rewards. |
 | `/qdnpc quest reset <player> <quest>` | `qdnpc.admin` | Deletes the player's saved state and progress for the quest. |
-| `/qdnpc dialog open <player> <dialog>` | `qdnpc.admin` | Opens the dialog inventory menu for an online player. If the dialog has no pages, starts its native dialog conversation instead. |
-| `/qdnpc dialog play <player> <dialog>` | `qdnpc.admin` | Starts the native dialog conversation for an online player, then opens its menu if pages are defined. |
+| `/qdnpc dialog open <player> <dialog>` | `qdnpc.admin` | Opens the dialog inventory menu for an online player. If the dialog has no pages, starts its dialog conversation (window, chat or action bar according to its display mode) instead. |
+| `/qdnpc dialog play <player> <dialog>` | `qdnpc.admin` | Starts the dialog conversation using the dialog's display mode for an online player, then opens its menu if pages are defined. |
 
 `/qdnpc` supports tab completion for subcommands, NPC ids, quest ids, dialog ids and online player names.
 
@@ -62,6 +63,11 @@ settings:
   # Default entity type for NPCs without "entity-type".
   default-npc-entity-type: MANNEQUIN
 
+  # How dialog lines are shown: WINDOW uses the native Paper dialog screen,
+  # CHAT sends lines to chat, ACTION_BAR shows lines above the hotbar.
+  # A dialog JSON file can override this with "display".
+  dialog-display: WINDOW
+
   # Sends a message to players whenever a quest objective advances.
   quest-progress-notifications: true
 
@@ -71,12 +77,13 @@ settings:
 
 - `auto-spawn-npcs` — when `true`, NPCs with a saved location are spawned or restored when their chunk loads and duplicates are removed. When `false`, existing NPC entities are kept if valid, but missing NPCs are not restored automatically.
 - `default-npc-entity-type` — entity type used when an NPC JSON file has no `entity-type`. Must be a spawnable living entity. Default: `MANNEQUIN`.
+- `dialog-display` — default display mode for dialog `lines`: `WINDOW` (native Paper dialog screen), `CHAT` or `ACTION_BAR`. Default: `WINDOW`; invalid values log a warning and fall back to `WINDOW`. A dialog can override this with its `display` field.
 - `quest-progress-notifications` — sends a chat message whenever an active quest objective advances.
 - `max-active-quests` — maximum number of simultaneous active quests per player; `0` means unlimited.
 
 Player-facing messages are loaded from the shared MCore language files (`plugins/MCore/lang/<code>.yml`, section `qdnpc`). Optional per-plugin overrides can be added under `messages.<key>` in `config.yml`; they take precedence over the shared translations.
 
-On first startup QDnpc copies example files to `plugins/QDnpc/quests/first_steps.json`, `plugins/QDnpc/dialogs/guard.json` and `plugins/QDnpc/npcs/guard.json`. The example NPC has no saved location; run `/qdnpc npc spawn guard` in-game to place it. The example dialog `guard` demonstrates a native dialog conversation followed by the quest menu.
+On first startup QDnpc copies example files to `plugins/QDnpc/quests/first_steps.json`, `plugins/QDnpc/dialogs/guard.json` and `plugins/QDnpc/npcs/guard.json`. The example NPC has no saved location; run `/qdnpc npc spawn guard` in-game to place it. The example dialog `guard` demonstrates a dialog conversation followed by the quest menu; the conversation uses the configured display mode.
 
 ### Content Files
 
@@ -118,27 +125,31 @@ NPC entities are tagged in their persistent data container with `qdnpc:npc_id`. 
 
 #### Dialog JSON (`dialogs/<id>.json`)
 
-A dialog file can contain `lines` (a conversation shown in the native Minecraft dialog screen), `pages` (a GUI menu) or both. When a player interacts with an NPC, the plugin opens the native dialog screen showing the lines one by one with a **Next** button. On the last line, clicking **Continue** executes root `actions` and opens the menu (unless `open-menu-after-lines` is `false`); **Close** cancels the conversation. Interacting with the NPC again restarts the conversation.
+A dialog file can contain `lines` (a conversation), `pages` (a GUI menu) or both. The optional `display` field chooses how `lines` are shown for this dialog: `WINDOW` (native Paper dialog screen), `CHAT` or `ACTION_BAR`; when omitted, `settings.dialog-display` from `config.yml` is used. When a player interacts with an NPC, the plugin starts the conversation in the selected mode. Interacting with the NPC again restarts the conversation.
 
 ```json
 {
   "title": {"en": "&8Royal Guard", "ru": "&8Королевский стражник"},
+  "display": "WINDOW",
   "format": "&8[&f%speaker%&8] &7» %text%",
+  "end-delay": 20,
   "open-menu-after-lines": true,
   "lines": [
     {
       "speaker": "%player_name%",
-      "text": {"en": "Hello! How can I settle in faster?", "ru": "Здравствуйте! Как тут можно поскорее освоиться?"}
+      "text": {"en": "Hello! How can I settle in faster?", "ru": "Здравствуйте! Как тут можно поскорее освоиться?"},
+      "delay": 20
     },
-    "[message] &8[&f%player_name%&8] &7» Thanks!<sound=entity.villager.yes>",
+    "[message] &8[&f%player_name%&8] &7» Thanks!<delay=40><sound=entity.villager.yes>",
     {
       "speaker": {"en": "Royal Guard", "ru": "Королевский стражник"},
       "text": {"en": "Explore the island first.", "ru": "Сначала исследуй остров."},
+      "delay": 60,
       "sound": "entity.villager.yes",
       "actions": [{"type": "SOUND", "sound": "entity.experience_orb.pickup"}]
     },
-    {"text": {"en": "&8[&6&lQuest&8]", "ru": "&8[&6&lЗадание&8]"}},
-    {"text": {"en": "&7Find the library.", "ru": "&7Найти библиотеку."}}
+    {"text": {"en": "&8[&6&lQuest&8]", "ru": "&8[&6&lЗадание&8]"}, "delay": 80},
+    {"text": {"en": "&7Find the library.", "ru": "&7Найти библиотеку."}, "delay": 80}
   ],
   "actions": [{"type": "SOUND", "sound": "entity.experience_orb.pickup"}],
   "start-page": "main",
@@ -163,20 +174,24 @@ A dialog file can contain `lines` (a conversation shown in the native Minecraft 
 
 **Conversation (`lines`)**
 
+- `display` — optional conversation display mode for this dialog: `WINDOW`, `CHAT` or `ACTION_BAR` (case-insensitive). Defaults to `settings.dialog-display` (`WINDOW`).
 - `lines` — ordered list of conversation lines; at least one of `lines` or `pages` is required.
 - A line is either a string or an object:
-  - String line uses DeluxeMenus-style syntax: optional `[message]` prefix, `&` color codes, and inline `<sound=key>` tag (the prefix and tag are stripped from the shown text). Legacy `<delay=N>` tags are accepted and stripped too. The whole remaining string is shown as-is; it supports `%player%`, `%player_name%` and `%npc%` placeholders.
-  - Object line fields: `text` (required localized text), `speaker` (optional localized text), `sound` (optional sound key) and `actions` (optional action object or array executed when the line is shown). Legacy `delay` fields are accepted but ignored.
-- The conversation is displayed in the native Minecraft dialog screen: the body accumulates all lines up to the current one, and a **Next** button advances to the next line.
+  - String line uses DeluxeMenus-style syntax: optional `[message]` prefix, `&` color codes, inline `<delay=N>` tags and `<sound=key>` tags (tags are stripped from the shown text). Supports `%player%`, `%player_name%` and `%npc%` placeholders.
+  - Object line fields: `text` (required localized text), `speaker` (optional localized text), `delay` (non-negative absolute ticks from the start of the conversation, default `0`), `sound` (optional sound key) and `actions` (optional action object or array executed when the line is shown).
+- `delay`/`<delay=N>` are **absolute ticks from the start of the conversation** (DeluxeMenus-style, 20 ticks = 1 second), not pauses between consecutive lines; if a line has a smaller delay than the previous line, it is shown at the previous line's time so order is preserved. Delays are used only in `CHAT` and `ACTION_BAR` modes and ignored in `WINDOW` mode.
 - When `speaker` is present, the line is formatted with `format` (localized, default `&8[&f%speaker%&8] &7» %text%`): `%speaker%` and `%text%` are replaced with the resolved values. Plain object lines without `speaker` are shown as-is.
 - `%player%` and `%player_name%` are replaced with the viewer's name; `%npc%` is replaced with the localized NPC name when played from an NPC.
-- On the last line:
+- **`WINDOW` mode**: lines are shown in the native Minecraft dialog screen. The body accumulates all lines up to the current one and a **Next** button advances to the next line. On the last line:
   - If `pages` exist and `open-menu-after-lines` is `true`, the dialog shows **Continue** (runs root `actions`, closes the native dialog and opens the menu) and **Close** (cancels without opening the menu).
   - Otherwise it shows **Close**, which runs root `actions` and closes the native dialog.
-- Root `actions` run when the conversation is finished with **Continue**/**Close**. A line action such as `OPEN_DIALOG`, `OPEN_QUESTS`, `CLOSE` or a command stops the remaining conversation and skips automatic menu opening.
-- Conversations are cancelled (native dialog closed and pending steps dropped) when the player quits, when the dialog is reloaded or the plugin is disabled, when an inventory menu is opened, or when the conversation is restarted. Closing the native dialog with Escape leaves no pending steps.
+  - Line sounds and `actions` run when their line is shown; a line action that stops the chain (`OPEN_DIALOG`, `OPEN_QUESTS`, `CLOSE`) closes the dialog and skips remaining steps and automatic menu opening. Closing the native dialog with Escape leaves no pending steps.
+- **`CHAT` mode**: each line is sent to chat at its scheduled tick; the first line with no delay is sent on the next tick. After the last line, the plugin waits `end-delay` ticks, runs root `actions` and then opens the menu if `open-menu-after-lines` is `true` and `pages` exist. Line sounds and `actions` run when the line is sent; a line action that stops the chain cancels the remaining lines and skips automatic menu opening.
+- **`ACTION_BAR` mode**: same scheduling, delay and finish behavior as `CHAT`, but each line is displayed in the action bar above the hotbar (`sendActionBar`) instead of chat.
+- `end-delay` — ticks to wait after the last line before root `actions` and menu opening in `CHAT` and `ACTION_BAR` modes (default `20`, must be `>= 0`); ignored in `WINDOW` mode.
+- Root `actions` run when the conversation finishes: via **Continue**/**Close** in `WINDOW`, or after `end-delay` in `CHAT`/`ACTION_BAR`.
 - `open-menu-after-lines` — whether to open the menu from `pages` after the conversation (default `true`).
-- Legacy fields `delay`/`<delay=N>` and `end-delay` are ignored; lines are advanced with buttons instead of timers.
+- Conversations are cancelled when the player quits, when the dialog is reloaded or the plugin is disabled, when an inventory menu is opened, or when the conversation is restarted. Timed lines and pending finish tasks are cancelled in that case.
 
 **Menu (`pages`)**
 

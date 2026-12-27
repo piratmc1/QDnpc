@@ -9,16 +9,18 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Immutable dialog definition with optional native dialog conversation lines
- * and one or more inventory pages.
+ * Immutable dialog definition with optional conversation lines and one or
+ * more inventory pages.
  */
 public record DialogDefinition(
         String id,
         LocalizedText title,
+        DialogMode display,
         String startPage,
         Map<String, DialogPage> pages,
         List<DialogLine> lines,
         LocalizedText lineFormat,
+        int endDelayTicks,
         boolean openMenuAfterLines,
         List<DialogAction> endActions) {
 
@@ -29,11 +31,15 @@ public record DialogDefinition(
             throw new IllegalArgumentException("Dialog id must not be empty");
         }
         Objects.requireNonNull(title, "title");
+        Objects.requireNonNull(display, "display");
         Objects.requireNonNull(pages, "pages");
         pages = Collections.unmodifiableMap(new LinkedHashMap<>(pages));
         Objects.requireNonNull(lines, "lines");
         lines = List.copyOf(lines);
         Objects.requireNonNull(lineFormat, "lineFormat");
+        if (endDelayTicks < 0) {
+            throw new IllegalArgumentException("Dialog end delay must not be negative");
+        }
         Objects.requireNonNull(endActions, "endActions");
         endActions = List.copyOf(endActions);
         if (pages.isEmpty() && lines.isEmpty()) {

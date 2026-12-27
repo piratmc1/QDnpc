@@ -5,6 +5,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 
 import java.util.Locale;
+import java.util.Optional;
 import java.util.logging.Logger;
 
 /**
@@ -13,6 +14,7 @@ import java.util.logging.Logger;
 public record PluginSettings(
         boolean autoSpawnNpcs,
         EntityType defaultNpcType,
+        DialogMode dialogDisplay,
         boolean questProgressNotifications,
         int maxActiveQuests) {
     private static final EntityType FALLBACK_NPC_TYPE = EntityType.VILLAGER;
@@ -20,6 +22,7 @@ public record PluginSettings(
     public static PluginSettings load(FileConfiguration config, Logger logger) {
         boolean autoSpawnNpcs = config.getBoolean("settings.auto-spawn-npcs", true);
         EntityType defaultNpcType = readNpcType(config, logger);
+        DialogMode dialogDisplay = readDialogDisplay(config, logger);
         boolean notifications = config.getBoolean(
                 "settings.quest-progress-notifications", true);
         int maxActiveQuests = config.getInt("settings.max-active-quests", 0);
@@ -27,7 +30,24 @@ public record PluginSettings(
             logger.warning("settings.max-active-quests must be zero or greater; using 0 (unlimited).");
             maxActiveQuests = 0;
         }
-        return new PluginSettings(autoSpawnNpcs, defaultNpcType, notifications, maxActiveQuests);
+        return new PluginSettings(
+                autoSpawnNpcs,
+                defaultNpcType,
+                dialogDisplay,
+                notifications,
+                maxActiveQuests);
+    }
+
+    private static DialogMode readDialogDisplay(FileConfiguration config, Logger logger) {
+        String configured = config.getString(
+                "settings.dialog-display", "WINDOW").trim();
+        Optional<DialogMode> mode = DialogMode.fromString(configured);
+        if (mode.isPresent()) {
+            return mode.get();
+        }
+        logger.warning("settings.dialog-display '" + configured
+                + "' must be CHAT, ACTION_BAR or WINDOW; using WINDOW.");
+        return DialogMode.WINDOW;
     }
 
     private static EntityType readNpcType(FileConfiguration config, Logger logger) {
