@@ -3,6 +3,7 @@ package com.date44.qDnpc;
 import org.bukkit.Material;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -11,6 +12,7 @@ import java.util.Objects;
 public record QuestDefinition(
         String id,
         LocalizedText name,
+        String dialogId,
         List<LocalizedText> description,
         Material icon,
         List<QuestObjective> objectives,
@@ -24,6 +26,7 @@ public record QuestDefinition(
             throw new IllegalArgumentException("Quest id must not be empty");
         }
         Objects.requireNonNull(name, "name");
+        dialogId = dialogId == null ? "" : dialogId.trim().toLowerCase(Locale.ROOT);
         Objects.requireNonNull(description, "description");
         if (icon == null || icon.isAir() || !icon.isItem()) {
             throw new IllegalArgumentException("Quest icon must be an item material");

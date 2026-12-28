@@ -263,6 +263,26 @@ public final class QuestService {
     }
 
     /**
+     * Returns the current objective progress for an active quest, including
+     * inventory-based collection progress. Inactive or missing states return 0.
+     */
+    public int objectiveProgress(
+            Player viewer,
+            QuestDefinition quest,
+            PlayerQuestState state,
+            int index) {
+        if (index < 0 || index >= quest.objectives().size()) {
+            return 0;
+        }
+        if (state == null || !state.isActive()) {
+            return 0;
+        }
+        return Math.min(
+                quest.objectives().get(index).amount(),
+                effectiveProgress(viewer, quest, state, index));
+    }
+
+    /**
      * Formats one objective line. Inactive quest states show zero progress;
      * active quests show persisted or inventory-based progress.
      */
@@ -273,9 +293,7 @@ public final class QuestService {
             int index) {
         QuestObjective objective = quest.objectives().get(index);
         int amount = objective.amount();
-        int progress = state != null && state.isActive()
-                ? Math.min(amount, effectiveProgress(viewer, quest, state, index))
-                : 0;
+        int progress = objectiveProgress(viewer, quest, state, index);
         String target = objective.label().resolve(plugin.localization(), viewer);
         String progressValue = String.valueOf(progress);
         String amountValue = String.valueOf(amount);

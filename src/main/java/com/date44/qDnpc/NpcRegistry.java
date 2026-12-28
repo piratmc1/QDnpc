@@ -114,6 +114,8 @@ public final class NpcRegistry {
         LocalizedText description = JsonFiles.localized(
                 root, "description", LocalizedText.empty(), context);
         boolean glow = JsonFiles.booleanValue(root, "glow", false);
+        List<NpcInteraction> interactions = NpcInteractionParser.parse(
+                root, context, dialogs, quests);
 
         return new NpcDefinition(
                 id,
@@ -129,7 +131,8 @@ public final class NpcRegistry {
                 List.copyOf(questIds),
                 skin,
                 description,
-                glow);
+                glow,
+                interactions);
     }
 
     private static EntityType parseEntityType(

@@ -61,8 +61,28 @@ public final class NpcListener implements Listener {
         if (definition.isEmpty()) {
             return;
         }
-        plugin.questService().onNpcTalk(player, definition.get().id());
-        plugin.conversationManager().play(player, definition.get());
+        NpcDefinition npc = definition.get();
+        plugin.questService().onNpcTalk(player, npc.id());
+        performAction(player, npc, plugin.interactionResolver().resolve(player, npc));
+    }
+
+    private void performAction(Player player, NpcDefinition npc, NpcAction action) {
+        switch (action) {
+            case NpcAction.OpenQuestBoard ignored ->
+                    plugin.questMenu().openList(player, npc.id());
+            case NpcAction.StartDialog startDialog ->
+                    startDialog(player, npc, startDialog.dialogId());
+        }
+    }
+
+    private void startDialog(Player player, NpcDefinition npc, String dialogId) {
+        String resolvedDialogId = dialogId.isBlank() ? npc.dialogId() : dialogId;
+        Optional<DialogDefinition> dialog = plugin.dialogs().find(resolvedDialogId);
+        if (dialog.isEmpty()) {
+            plugin.messages().send(player, "dialog-unavailable");
+            return;
+        }
+        plugin.conversationManager().play(player, dialog.get(), npc);
     }
 
     @EventHandler

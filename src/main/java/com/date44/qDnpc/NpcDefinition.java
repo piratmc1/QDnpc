@@ -26,7 +26,8 @@ public record NpcDefinition(
         List<String> quests,
         String skin,
         LocalizedText description,
-        boolean glow) {
+        boolean glow,
+        List<NpcInteraction> interactions) {
 
     public NpcDefinition {
         if (id == null || id.isBlank()) {
@@ -44,6 +45,8 @@ public record NpcDefinition(
         skin = skin == null ? "" : skin;
         Objects.requireNonNull(description, "description");
         quests = List.copyOf(quests);
+        Objects.requireNonNull(interactions, "interactions");
+        interactions = List.copyOf(interactions);
     }
 
     public boolean hasLocation() {
@@ -84,6 +87,7 @@ public record NpcDefinition(
                 quests,
                 skin,
                 description,
-                glow);
+                glow,
+                interactions);
     }
 }

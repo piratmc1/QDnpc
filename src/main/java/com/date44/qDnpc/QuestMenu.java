@@ -131,6 +131,29 @@ public final class QuestMenu implements Listener {
         viewer.openInventory(inventory);
     }
 
+    private void playQuestDialog(Player viewer, String npcId, String questId, int page) {
+        Optional<NpcDefinition> npc = plugin.npcs().find(npcId);
+        if (npc.isEmpty()) {
+            openDetail(viewer, npcId, questId, page);
+            return;
+        }
+        Optional<QuestDefinition> quest = plugin.quests().find(questId);
+        if (quest.isEmpty()) {
+            plugin.messages().send(viewer, "quest-unknown", "%quest%", questId);
+            return;
+        }
+        String dialogId = quest.get().dialogId().isBlank()
+                ? npc.get().dialogId()
+                : quest.get().dialogId();
+        Optional<DialogDefinition> dialog = plugin.dialogs().find(dialogId);
+        if (dialog.isEmpty()) {
+            plugin.messages().send(viewer, "dialog-unavailable");
+            return;
+        }
+        viewer.closeInventory();
+        plugin.conversationManager().play(viewer, dialog.get(), npc.get());
+    }
+
     private List<QuestDefinition> questsFor(String npcId) {
         if (!npcId.isBlank()) {
             Optional<NpcDefinition> npc = plugin.npcs().find(npcId);
@@ -300,11 +323,12 @@ public final class QuestMenu implements Listener {
         } else if (ACTION_NEXT.equals(action)) {
             openList(viewer, holder.npcId(), holder.page() + 1);
         } else if (action.startsWith(ACTION_QUEST_PREFIX)) {
-            openDetail(
-                    viewer,
-                    holder.npcId(),
-                    action.substring(ACTION_QUEST_PREFIX.length()),
-                    holder.page());
+            String questId = action.substring(ACTION_QUEST_PREFIX.length());
+            if (holder.npcId().isBlank()) {
+                openDetail(viewer, holder.npcId(), questId, holder.page());
+            } else {
+                playQuestDialog(viewer, holder.npcId(), questId, holder.page());
+            }
         } else if (action.startsWith(ACTION_ACCEPT_PREFIX)) {
             String questId = action.substring(ACTION_ACCEPT_PREFIX.length());
             plugin.quests().find(questId).ifPresent(quest ->

@@ -39,6 +39,8 @@ public final class QDnpc extends JavaPlugin {
     private QuestMenu questMenu;
     private DialogActionExecutor actionExecutor;
     private NpcManager npcManager;
+    private NpcInteractionResolver interactionResolver;
+    private QuestJournalService questJournal;
 
     @Override
     public void onEnable() {
@@ -70,10 +72,13 @@ public final class QDnpc extends JavaPlugin {
         dialogMenu = new DialogMenu(this);
         questMenu = new QuestMenu(this);
         npcManager = new NpcManager(this);
+        interactionResolver = new NpcInteractionResolver(this);
+        questJournal = new QuestJournalService(this);
 
         registerCommands();
         registerListeners();
         reloadPlugin();
+        core.services().register(QuestJournal.class, questJournal);
         getLogger().info("QDnpc enabled with " + quests.ids().size() + " quest(s), "
                 + dialogs.ids().size() + " dialog(s) and "
                 + npcs.ids().size() + " NPC(s).");
@@ -81,6 +86,10 @@ public final class QDnpc extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (core != null && questJournal != null) {
+            core.services().unregister(QuestJournal.class, questJournal);
+        }
+        questJournal = null;
         if (conversationManager != null) {
             conversationManager.cancelAll();
         }
@@ -146,7 +155,10 @@ public final class QDnpc extends JavaPlugin {
                 new File(getDataFolder(), "dialogs"),
                 settings.dialogDisplay(),
                 getLogger());
-        quests = QuestRegistry.load(new File(getDataFolder(), "quests"), getLogger());
+        quests = QuestRegistry.load(
+                new File(getDataFolder(), "quests"),
+                dialogs,
+                getLogger());
         npcs = NpcRegistry.load(
                 new File(getDataFolder(), "npcs"),
                 settings.defaultNpcType(),
@@ -206,5 +218,9 @@ public final class QDnpc extends JavaPlugin {
 
     public NpcManager npcManager() {
         return npcManager;
+    }
+
+    public NpcInteractionResolver interactionResolver() {
+        return interactionResolver;
     }
 }

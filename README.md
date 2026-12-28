@@ -14,6 +14,8 @@ The plugin lets administrators create NPCs with dialog conversations in the nati
 - **Inventory Dialogs** — Build paginated inventory menus from JSON with configurable pages, slots, items, localized names and lore, opened after the conversation or directly.
 - **Dialog Actions** — Open other dialogs, open the quest menu, accept or complete quests, send messages, run commands, play sounds or close the menu.
 - **Dynamic Quest Menu** — Shows quest availability, objectives, progress, rewards and Accept/Complete buttons; `/quests` opens the full quest journal.
+- **Context-Aware NPC Interactions** — Optional prioritized NPC interaction rules choose between opening the NPC quest board, starting a dialog or using the fallback based on quest status, permissions and nested conditions.
+- **Quest Journal API** — Publishes read-only, player-specific quest snapshots through MCore services so optional UI plugins such as DMChat can show the quest journal without depending on QDnpc internals. The same snapshots feed the DMChat quest journal screen; `/quests` remains QDnpc's own quest menu.
 - **Quest Objectives** — Kill entities, break blocks, collect items from the player's inventory and talk to NPCs.
 - **Quest Rewards** — Experience, items and console commands with `%player%`.
 - **Prerequisites, Repeatable Quests and Cooldowns** — Control quest unlock order and repeatable quest timing.
@@ -83,7 +85,7 @@ settings:
 
 Player-facing messages are loaded from the shared MCore language files (`plugins/MCore/lang/<code>.yml`, section `qdnpc`). Optional per-plugin overrides can be added under `messages.<key>` in `config.yml`; they take precedence over the shared translations.
 
-On first startup QDnpc copies example files to `plugins/QDnpc/quests/first_steps.json`, `plugins/QDnpc/dialogs/guard.json` and `plugins/QDnpc/npcs/guard.json`. The example NPC has no saved location; run `/qdnpc npc spawn guard` in-game to place it. The example dialog `guard` demonstrates a dialog conversation followed by the quest menu; the conversation uses the configured display mode.
+On first startup QDnpc copies example files to `plugins/QDnpc/quests/first_steps.json`, `plugins/QDnpc/dialogs/guard.json` and `plugins/QDnpc/npcs/guard.json`. The example NPC has no saved location; run `/qdnpc npc spawn guard` in-game to place it. Interacting with the example NPC opens its quest board while `first_steps` is available for the player; selecting `first_steps` starts the linked `guard` dialog conversation, which uses the configured display mode and then opens its menu. When no configured quest is currently obtainable, interacting falls back to the NPC's default dialog.
 
 ### Content Files
 
@@ -102,6 +104,16 @@ A **localized text** value is either a plain string or a language object, for ex
   "skin": "Steve",
   "description": {"en": "&7Guard of the capital", "ru": "&7Стражник столицы"},
   "glow": false,
+  "interactions": [
+    {
+      "priority": 100,
+      "conditions": [
+        {"type": "QUEST_STATUS", "quest": "first_steps", "status": "ACTIVE"}
+      ],
+      "type": "START_DIALOG",
+      "dialog": "guard"
+    }
+  ],
   "location": {
     "world": "world",
     "x": 100.5,
@@ -119,13 +131,45 @@ A **localized text** value is either a plain string or a language object, for ex
 - `entity-type` — optional living entity type; defaults to `settings.default-npc-entity-type`.
 - `skin` — optional player name used as the Mannequin skin (up to 16 characters); `description` is the optional Mannequin description.
 - `glow` — optional glowing outline, default `false`.
+- `interactions` — optional prioritized interaction rules evaluated when a player interacts with the NPC. Higher `priority` values are checked first (default `0`); rules with equal priority keep their JSON order. All `conditions` must match (an empty or omitted list matches every player). Each rule has an action `type`:
+  - `OPEN_QUEST_BOARD` — opens this NPC's quest board.
+  - `START_DIALOG` — starts a dialog conversation; optional `dialog` is an existing dialog id, otherwise the NPC's default dialog is used.
 - `location` — optional saved spawn location; written automatically by `/qdnpc npc spawn <id>` when missing.
 
-NPC entities are tagged in their persistent data container with `qdnpc:npc_id`. NPCs are matched to definitions by that tag and entity type; stale or duplicate NPC entities are removed automatically on reload and when chunks load.
+Interaction conditions are objects with a `type`:
+
+| Type | Fields | Matches when |
+|---|---|---|
+| `QUEST_STATUS` | `quest`, and `status` or `statuses` | The player's quest availability is one of the listed states: `LOCKED`, `AVAILABLE`, `ACTIVE`, `READY`, `COMPLETED` or `COOLDOWN`. |
+| `HAS_AVAILABLE_QUEST` | — | At least one quest in this NPC's `quests` list is `AVAILABLE` for the player. |
+| `PERMISSION` | `permission` | The player has the given permission node. |
+| `ALL` | `conditions` (object or array) | Every nested condition matches. |
+| `ANY` | `conditions` (object or array) | At least one nested condition matches. |
+| `NOT` | `condition` (object) | The nested condition does not match. |
+
+`conditions` on a rule and in `ALL`/`ANY` accepts either a single condition object or an array. For example, a guard can proactively start a story dialog for a player whose quest is active, while another rule opens the quest board only for players with a permission:
+
+```json
+{
+  "priority": 100,
+  "conditions": [
+    {"type": "QUEST_STATUS", "quest": "first_steps", "statuses": ["ACTIVE", "READY"]}
+  ],
+  "type": "START_DIALOG",
+  "dialog": "guard"
+},
+{
+  "priority": 50,
+  "conditions": {"type": "PERMISSION", "permission": "qdnpc.use"},
+  "type": "OPEN_QUEST_BOARD"
+}
+```
+
+If no interaction rule matches, the default context-aware behavior applies: when at least one quest in the NPC's `quests` list is `AVAILABLE` for the player, the NPC opens its quest board; otherwise the NPC starts its default dialog. Unknown quest ids, dialog ids or quest statuses in a rule make that NPC file invalid; the error is logged and the NPC is skipped. NPC entities are tagged in their persistent data container with `qdnpc:npc_id`. NPCs are matched to definitions by that tag and entity type; stale or duplicate NPC entities are removed automatically on reload and when chunks load.
 
 #### Dialog JSON (`dialogs/<id>.json`)
 
-A dialog file can contain `lines` (a conversation), `pages` (a GUI menu) or both. The optional `display` field chooses how `lines` are shown for this dialog: `WINDOW` (native Paper dialog screen), `CHAT` or `ACTION_BAR`; when omitted, `settings.dialog-display` from `config.yml` is used. When a player interacts with an NPC, the plugin starts the conversation in the selected mode. Interacting with the NPC again restarts the conversation.
+A dialog file can contain `lines` (a conversation), `pages` (a GUI menu) or both. The optional `display` field chooses how `lines` are shown for this dialog: `WINDOW` (native Paper dialog screen), `CHAT` or `ACTION_BAR`; when omitted, `settings.dialog-display` from `config.yml` is used. When a player interacts with an NPC, matching `interactions` rules choose the action; otherwise the NPC opens its quest board if it has an `AVAILABLE` quest for the player, or starts its default dialog. Selecting a quest in the NPC's quest board starts the quest's `dialog` (or the NPC's `dialog` when the quest has none). Opening the dialog again restarts the conversation.
 
 ```json
 {
@@ -217,6 +261,7 @@ A dialog file can contain `lines` (a conversation), `pages` (a GUI menu) or both
   "name": {"en": "First Steps", "ru": "Первые шаги"},
   "description": [{"en": "Prove yourself to the guard.", "ru": "Докажи стражнику, что готов."}],
   "icon": "IRON_SWORD",
+  "dialog": "guard",
   "objectives": [
     {"type": "KILL", "entity": "ZOMBIE", "amount": 3, "label": {"en": "Zombies", "ru": "Зомби"}},
     {"type": "BREAK_BLOCK", "material": "OAK_LOG", "amount": 5},
@@ -235,6 +280,7 @@ A dialog file can contain `lines` (a conversation), `pages` (a GUI menu) or both
 ```
 
 - `name`, `description` and `icon` (default `BOOK`) control how the quest appears in menus.
+- `dialog` — optional id of an existing dialog started when the player selects this quest in an NPC's quest board; when omitted, the NPC's `dialog` is used. Selecting a quest in the global `/quests` journal still opens its detail page.
 - At least one objective is required. Each objective has `type`, optional `amount` (default `1`) and optional `label`; the label defaults to a readable name of the target.
   - `KILL` — `entity` entity type.
   - `BREAK_BLOCK` — `material` block material.
@@ -264,7 +310,7 @@ NPC entities are stored in the world save with their `qdnpc:npc_id` persistent d
 - Minecraft server software: Paper
 - Platform: Bukkit / Paper plugin API
 - Storage: SQLite via MCore
-- Hooks: none required (optional `PlaceholderAPI` is not used)
+- Hooks: none required (optional `DMChat` reads the quest journal through MCore services; `PlaceholderAPI` is not used)
 - Developed primarily for the Minecraft and Paper version used by the PiratMC server. Compatibility with other versions is not guaranteed, but contributions and community testing are welcome.
 
 ## Purpose

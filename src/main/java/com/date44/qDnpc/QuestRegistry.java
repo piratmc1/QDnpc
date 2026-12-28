@@ -29,12 +29,16 @@ public final class QuestRegistry {
         this.quests = Collections.unmodifiableMap(new LinkedHashMap<>(quests));
     }
 
-    public static QuestRegistry load(File directory, Logger logger) {
+    public static QuestRegistry load(
+            File directory,
+            DialogRegistry dialogs,
+            Logger logger) {
         Map<String, QuestDefinition> quests = new LinkedHashMap<>();
         for (File file : JsonFiles.listJsonFiles(directory)) {
             String id = JsonFiles.baseName(file);
             try {
-                QuestDefinition definition = parse(id, JsonFiles.readObject(file));
+                QuestDefinition definition = parse(
+                        id, JsonFiles.readObject(file), dialogs);
                 if (quests.putIfAbsent(id, definition) != null) {
                     logger.warning("Duplicate quest id '" + id + "' was skipped.");
                 }
@@ -46,10 +50,20 @@ public final class QuestRegistry {
         return new QuestRegistry(quests);
     }
 
-    private static QuestDefinition parse(String id, JsonObject root) {
+    private static QuestDefinition parse(
+            String id,
+            JsonObject root,
+            DialogRegistry dialogs) {
         String context = "quest '" + id + "'";
         LocalizedText name = JsonFiles.localized(
                 root, "name", LocalizedText.literal(Text.prettyName(id)), context);
+        String dialogId = JsonFiles.string(root, "dialog", "")
+                .trim()
+                .toLowerCase(Locale.ROOT);
+        if (!dialogId.isEmpty() && dialogs.find(dialogId).isEmpty()) {
+            throw new IllegalArgumentException(context + " references unknown dialog '"
+                    + dialogId + "'");
+        }
         List<LocalizedText> description = JsonFiles.localizedList(
                 root, "description", List.of(), context);
 
@@ -68,6 +82,7 @@ public final class QuestRegistry {
         return new QuestDefinition(
                 id,
                 name,
+                dialogId,
                 description,
                 icon,
                 objectives,
