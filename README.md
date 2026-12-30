@@ -11,7 +11,7 @@ The plugin lets administrators create NPCs with dialog conversations in the nati
 - **NPC Protection** — NPC entities are persistent, silent, invulnerable, non-collidable and protected from damage, fire, targeting, teleportation and death drops.
 - **Selectable Conversation Display** — Show sequential dialogue lines in the native Minecraft/Paper dialog screen (`showDialog`) with **Next**/**Continue**/**Close** buttons, in chat, or in the action bar above the hotbar. Choose `WINDOW`, `CHAT` or `ACTION_BAR` globally in `config.yml` or per dialog in JSON.
 - **Timed Conversations** — In `CHAT` and `ACTION_BAR` modes lines use DeluxeMenus-style absolute `delay`/`<delay=N>` ticks and `end-delay`, with speaker formatting, sounds, actions, placeholders and optional menu opening.
-- **Inventory Dialogs** — Build paginated inventory menus from JSON with configurable pages, slots, items, localized names and lore, opened after the conversation or directly.
+- **Inventory Dialogs** — Build inventory menus from JSON with configurable pages, slots, items, localized names and lore, opened after the conversation or directly.
 - **Dialog Actions** — Open other dialogs, open the quest menu, accept or complete quests, send messages, run commands, play sounds or close the menu.
 - **Dynamic Quest Menu** — Shows quest availability, objectives, progress, rewards and Accept/Complete buttons; `/quests` opens the full quest journal.
 - **Context-Aware NPC Interactions** — Optional prioritized NPC interaction rules choose between opening the NPC quest board, starting a dialog or using the fallback based on quest status, permissions and nested conditions.
@@ -78,7 +78,7 @@ settings:
 ```
 
 - `auto-spawn-npcs` — when `true`, NPCs with a saved location are spawned or restored when their chunk loads and duplicates are removed. When `false`, existing NPC entities are kept if valid, but missing NPCs are not restored automatically.
-- `default-npc-entity-type` — entity type used when an NPC JSON file has no `entity-type`. Must be a spawnable living entity. Default: `MANNEQUIN`.
+- `default-npc-entity-type` — entity type used when an NPC JSON file has no `entity-type`. Must be a spawnable living entity. Default: `MANNEQUIN`; an invalid value logs a warning and falls back to `VILLAGER`.
 - `dialog-display` — default display mode for dialog `lines`: `WINDOW` (native Paper dialog screen), `CHAT` or `ACTION_BAR`. Default: `WINDOW`; invalid values log a warning and fall back to `WINDOW`. A dialog can override this with its `display` field.
 - `quest-progress-notifications` — sends a chat message whenever an active quest objective advances.
 - `max-active-quests` — maximum number of simultaneous active quests per player; `0` means unlimited.
@@ -151,17 +151,21 @@ Interaction conditions are objects with a `type`:
 
 ```json
 {
-  "priority": 100,
-  "conditions": [
-    {"type": "QUEST_STATUS", "quest": "first_steps", "statuses": ["ACTIVE", "READY"]}
-  ],
-  "type": "START_DIALOG",
-  "dialog": "guard"
-},
-{
-  "priority": 50,
-  "conditions": {"type": "PERMISSION", "permission": "qdnpc.use"},
-  "type": "OPEN_QUEST_BOARD"
+  "interactions": [
+    {
+      "priority": 100,
+      "conditions": [
+        {"type": "QUEST_STATUS", "quest": "first_steps", "statuses": ["ACTIVE", "READY"]}
+      ],
+      "type": "START_DIALOG",
+      "dialog": "guard"
+    },
+    {
+      "priority": 50,
+      "conditions": {"type": "PERMISSION", "permission": "qdnpc.use"},
+      "type": "OPEN_QUEST_BOARD"
+    }
+  ]
 }
 ```
 
@@ -304,6 +308,10 @@ QDnpc does not create its own database. Quest states are stored through MCore in
 | `accepted_at`, `completed_at` | Timestamps in milliseconds. |
 
 NPC entities are stored in the world save with their `qdnpc:npc_id` persistent data tag.
+
+## Documentation
+
+Detailed documentation has not been published yet. It is planned to be published on the PiratMC website later.
 
 ## Compatibility
 
