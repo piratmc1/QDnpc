@@ -17,7 +17,7 @@ The plugin lets administrators create NPCs with dialog conversations in the nati
 - **Context-Aware NPC Interactions** — Optional prioritized NPC interaction rules choose between opening the NPC quest board, starting a dialog or using the fallback based on quest status, permissions and nested conditions.
 - **Quest Journal API** — Publishes read-only, player-specific quest snapshots through MCore services so optional UI plugins such as DMChat can show the quest journal without depending on QDnpc internals. The same snapshots feed the DMChat quest journal screen; `/quests` remains QDnpc's own quest menu.
 - **Quest Objectives** — Kill entities, break blocks, collect items from the player's inventory and talk to NPCs.
-- **Quest Rewards** — Experience, items and console commands with `%player%`.
+- **Quest Rewards** — Experience, items, console commands with `%player%`, and signed changes to configurable MCore reputation tracks (for example factions or cities; each track has its own bounds and default).
 - **Prerequisites, Repeatable Quests and Cooldowns** — Control quest unlock order and repeatable quest timing.
 - **Localized Content and Messages** — Dialog and quest content supports per-language values; plugin messages come from MCore language files.
 - **Shared SQLite Storage** — Player quest progress is stored through MCore in `plugins/MCore/mcore.db`.
@@ -276,7 +276,8 @@ A dialog file can contain `lines` (a conversation), `pages` (a GUI menu) or both
   "rewards": [
     {"type": "EXPERIENCE", "amount": 50},
     {"type": "ITEM", "material": "BREAD", "amount": 3},
-    {"type": "COMMAND", "command": "give %player% diamond 1"}
+    {"type": "COMMAND", "command": "give %player% diamond 1"},
+    {"type": "REPUTATION", "reputation": "default", "amount": 10}
   ],
   "prerequisites": ["other_quest"],
   "repeatable": false,
@@ -291,7 +292,7 @@ A dialog file can contain `lines` (a conversation), `pages` (a GUI menu) or both
   - `BREAK_BLOCK` — `material` block material.
   - `COLLECT_ITEM` — `material` item material; progress is counted from the player's inventory and `consume` (default `true`) removes the required items on turn-in.
   - `TALK_NPC` — `npc` NPC id; talking to that NPC advances the objective.
-- Reward types: `EXPERIENCE` (`amount`), `ITEM` (`material`, optional `amount`, default `1`) and `COMMAND` (`command` run from the console with `%player%`).
+- Reward types: `EXPERIENCE` (`amount`), `ITEM` (`material`, optional `amount`, default `1`), `COMMAND` (`command` run from the console with `%player%`) and `REPUTATION` (`amount`, non-zero signed integer; optional `reputation` track id, defaults to MCore `reputation.default-track`; the total is clamped to the track bounds configured in MCore).
 - `prerequisites` lists quest ids that must be completed before this quest becomes available.
 - `repeatable` allows accepting the quest again after completion; `cooldown-seconds` sets the delay after turn-in before it becomes available again.
 - Quest availability states shown in the menu: locked, available, active, ready, completed and cooldown.

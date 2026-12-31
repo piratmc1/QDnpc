@@ -1,5 +1,6 @@
 package com.date44.qDnpc;
 
+import com.date44.mCore.Reputation;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
@@ -536,6 +537,27 @@ public final class QuestService {
                             "%item%", Text.prettyName(item.material().name()));
                 }
                 case QuestReward.Command command -> runConsoleCommand(player, command.command());
+                case QuestReward.Reputation reputation -> {
+                    try {
+                        Reputation.Track track = plugin.reputation()
+                                .resolveTrack(reputation.trackId());
+                        int value = plugin.reputation().add(
+                                player.getUniqueId(),
+                                track.id(),
+                                reputation.amount());
+                        plugin.messages().send(player, "quest-reward-reputation",
+                                "%amount%", Text.signed(reputation.amount()),
+                                "%value%", String.valueOf(value),
+                                "%reputation%", track.displayName());
+                    } catch (SQLException exception) {
+                        plugin.count("errors.reward_reputation");
+                        plugin.getLogger().log(
+                                Level.SEVERE,
+                                "Could not update quest reputation reward",
+                                exception);
+                        plugin.messages().send(player, "quest-reward-reputation-failed");
+                    }
+                }
             }
         }
     }

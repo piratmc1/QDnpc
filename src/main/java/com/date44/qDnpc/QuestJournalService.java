@@ -113,6 +113,9 @@ public final class QuestJournalService implements QuestJournal {
                                 Text.prettyName(item.material().name()),
                                 item.amount());
                 case QuestReward.Command ignored -> new QuestJournalReward.Command();
+                case QuestReward.Reputation reputation -> new QuestJournalReward.Reputation(
+                        reputation.trackId(),
+                        reputation.amount());
             });
         }
         return List.copyOf(rewards);

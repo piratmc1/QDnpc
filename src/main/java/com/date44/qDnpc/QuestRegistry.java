@@ -1,5 +1,6 @@
 package com.date44.qDnpc;
 
+import com.date44.mCore.Reputation;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -32,13 +33,14 @@ public final class QuestRegistry {
     public static QuestRegistry load(
             File directory,
             DialogRegistry dialogs,
+            Reputation reputation,
             Logger logger) {
         Map<String, QuestDefinition> quests = new LinkedHashMap<>();
         for (File file : JsonFiles.listJsonFiles(directory)) {
             String id = JsonFiles.baseName(file);
             try {
                 QuestDefinition definition = parse(
-                        id, JsonFiles.readObject(file), dialogs);
+                        id, JsonFiles.readObject(file), dialogs, reputation);
                 if (quests.putIfAbsent(id, definition) != null) {
                     logger.warning("Duplicate quest id '" + id + "' was skipped.");
                 }
@@ -53,7 +55,8 @@ public final class QuestRegistry {
     private static QuestDefinition parse(
             String id,
             JsonObject root,
-            DialogRegistry dialogs) {
+            DialogRegistry dialogs,
+            Reputation reputation) {
         String context = "quest '" + id + "'";
         LocalizedText name = JsonFiles.localized(
                 root, "name", LocalizedText.literal(Text.prettyName(id)), context);
@@ -74,7 +77,7 @@ public final class QuestRegistry {
         }
 
         List<QuestObjective> objectives = parseObjectives(root, id, context);
-        List<QuestReward> rewards = parseRewards(root, context);
+        List<QuestReward> rewards = parseRewards(root, context, reputation);
         List<String> prerequisites = parsePrerequisites(root, id, context);
         boolean repeatable = JsonFiles.booleanValue(root, "repeatable", false);
         long cooldownSeconds = JsonFiles.longValue(root, "cooldown-seconds", 0L);
@@ -169,7 +172,10 @@ public final class QuestRegistry {
         };
     }
 
-    private static List<QuestReward> parseRewards(JsonObject root, String context) {
+    private static List<QuestReward> parseRewards(
+            JsonObject root,
+            String context,
+            Reputation reputation) {
         if (!root.has("rewards") || root.get("rewards").isJsonNull()) {
             return List.of();
         }
@@ -181,12 +187,15 @@ public final class QuestRegistry {
             if (!element.isJsonObject()) {
                 throw new IllegalArgumentException(rewardContext + " must be an object");
             }
-            rewards.add(parseReward(element.getAsJsonObject(), rewardContext));
+            rewards.add(parseReward(element.getAsJsonObject(), rewardContext, reputation));
         }
         return rewards;
     }
 
-    private static QuestReward parseReward(JsonObject object, String context) {
+    private static QuestReward parseReward(
+            JsonObject object,
+            String context,
+            Reputation reputation) {
         String type = JsonFiles.requiredString(object, "type", context)
                 .toUpperCase(Locale.ROOT);
         return switch (type) {
@@ -198,6 +207,22 @@ public final class QuestRegistry {
                     JsonFiles.intValue(object, "amount", DEFAULT_AMOUNT));
             case "COMMAND" -> new QuestReward.Command(
                     JsonFiles.requiredString(object, "command", context));
+            case "REPUTATION" -> {
+                String configuredTrack = JsonFiles.string(object, "reputation", "")
+                        .trim()
+                        .toLowerCase(Locale.ROOT);
+                String trackId = configuredTrack.isEmpty()
+                        ? reputation.defaultTrack().id()
+                        : configuredTrack;
+                if (reputation.track(trackId).isEmpty()) {
+                    throw new IllegalArgumentException(context
+                            + ".reputation references unknown reputation '"
+                            + configuredTrack + "'");
+                }
+                yield new QuestReward.Reputation(
+                        trackId,
+                        JsonFiles.requiredInt(object, "amount", context));
+            }
             default -> throw new IllegalArgumentException(context + ".type '" + type
                     + "' is not supported");
         };

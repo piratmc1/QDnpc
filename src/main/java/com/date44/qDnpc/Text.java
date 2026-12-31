@@ -29,6 +29,10 @@ public final class Text {
         return List.copyOf(components);
     }
 
+    public static String signed(int value) {
+        return value > 0 ? "+" + value : String.valueOf(value);
+    }
+
     public static String prettyName(String rawValue) {
         if (rawValue == null || rawValue.isBlank()) {
             return "";

@@ -277,6 +277,13 @@ public final class QuestMenu implements Listener {
                             "%amount%", String.valueOf(rewardItem.amount())));
                     case QuestReward.Command ignored -> lore.add(
                             plugin.messages().text(viewer, "quest-detail-reward-command"));
+                    case QuestReward.Reputation reputation -> lore.add(plugin.messages().text(
+                            viewer,
+                            "quest-detail-reward-reputation",
+                            "%amount%", Text.signed(reputation.amount()),
+                            "%reputation%", plugin.reputation()
+                                    .resolveTrack(reputation.trackId())
+                                    .displayName()));
                 }
             }
         }

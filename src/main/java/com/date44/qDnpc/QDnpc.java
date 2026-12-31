@@ -3,6 +3,7 @@ package com.date44.qDnpc;
 import com.date44.mCore.Localization;
 import com.date44.mCore.MCore;
 import com.date44.mCore.PluginMessages;
+import com.date44.mCore.Reputation;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.PluginManager;
@@ -161,6 +162,7 @@ public final class QDnpc extends JavaPlugin {
         quests = QuestRegistry.load(
                 new File(getDataFolder(), "quests"),
                 dialogs,
+                core.reputation(),
                 getLogger());
         npcs = NpcRegistry.load(
                 new File(getDataFolder(), "npcs"),
@@ -211,6 +213,10 @@ public final class QDnpc extends JavaPlugin {
 
     public PluginMessages messages() {
         return messages;
+    }
+
+    public Reputation reputation() {
+        return core.reputation();
     }
 
     public PluginSettings settings() {
