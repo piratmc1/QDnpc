@@ -93,6 +93,7 @@ public final class QuestMenu implements Listener {
         }
         inventory.setItem(CLOSE_SLOT, button(viewer, Material.BARRIER, "quest-button-close"));
         holder.setAction(CLOSE_SLOT, ACTION_CLOSE);
+        plugin.count("quests.menu_opened");
         viewer.openInventory(inventory);
     }
 
@@ -128,6 +129,7 @@ public final class QuestMenu implements Listener {
         holder.setAction(BACK_SLOT, ACTION_BACK);
         inventory.setItem(CLOSE_SLOT, button(viewer, Material.BARRIER, "quest-button-close"));
         holder.setAction(CLOSE_SLOT, ACTION_CLOSE);
+        plugin.count("quests.detail_opened");
         viewer.openInventory(inventory);
     }
 

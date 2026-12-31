@@ -61,6 +61,7 @@ public final class DialogMenu implements Listener {
         for (var entry : page.items().entrySet()) {
             inventory.setItem(entry.getKey(), createItem(viewer, entry.getValue()));
         }
+        plugin.count("dialogs.menu_opened");
         viewer.openInventory(inventory);
     }
 

@@ -21,6 +21,7 @@ The plugin lets administrators create NPCs with dialog conversations in the nati
 - **Prerequisites, Repeatable Quests and Cooldowns** — Control quest unlock order and repeatable quest timing.
 - **Localized Content and Messages** — Dialog and quest content supports per-language values; plugin messages come from MCore language files.
 - **Shared SQLite Storage** — Player quest progress is stored through MCore in `plugins/MCore/mcore.db`.
+- **Metrics** — Reports counters for NPC interactions, dialogs, quests, menus and errors (`quests.accepted`, `quests.completed`, `dialogs.started`, `errors.storage`, and more) and gauges (`npcs`, `dialogs`, `quests`, `conversations.active`) to MCore's metrics endpoint (`GET /metrics`).
 
 ## Requirements
 

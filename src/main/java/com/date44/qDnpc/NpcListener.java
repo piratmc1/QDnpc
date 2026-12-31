@@ -62,6 +62,8 @@ public final class NpcListener implements Listener {
             return;
         }
         NpcDefinition npc = definition.get();
+        plugin.count("npc.interactions");
+        plugin.count("npc.interactions." + npc.id());
         plugin.questService().onNpcTalk(player, npc.id());
         performAction(player, npc, plugin.interactionResolver().resolve(player, npc));
     }

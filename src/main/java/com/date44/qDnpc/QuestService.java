@@ -113,6 +113,8 @@ public final class QuestService {
             return false;
         }
         playerStates.put(quest.id(), accepted);
+        plugin.count("quests.accepted");
+        plugin.count("quests.accepted." + quest.id());
         plugin.messages().send(player, "quest-accepted",
                 "%quest%", questName(player, quest));
         return true;
@@ -137,6 +139,8 @@ public final class QuestService {
             return false;
         }
         states(player.getUniqueId()).put(quest.id(), completed);
+        plugin.count("quests.completed");
+        plugin.count("quests.completed." + quest.id());
         consumeCollectItems(player, quest);
         plugin.messages().send(player, "quest-completed",
                 "%quest%", questName(player, quest));
@@ -163,6 +167,7 @@ public final class QuestService {
             return false;
         }
         playerStates.put(quest.id(), accepted);
+        plugin.count("quests.force_accepted");
         return true;
     }
 
@@ -190,6 +195,7 @@ public final class QuestService {
             return false;
         }
         playerStates.put(quest.id(), completed);
+        plugin.count("quests.force_completed");
         consumeCollectItems(player, quest);
         plugin.messages().send(player, "quest-completed",
                 "%quest%", questName(player, quest));
@@ -202,6 +208,7 @@ public final class QuestService {
         try {
             storage.delete(playerId, normalizedQuestId);
         } catch (SQLException exception) {
+            plugin.count("errors.storage");
             plugin.getLogger().log(Level.SEVERE,
                     "Could not reset quest '" + normalizedQuestId + "' for " + playerId,
                     exception);
@@ -211,6 +218,7 @@ public final class QuestService {
         if (playerStates != null) {
             playerStates.remove(normalizedQuestId);
         }
+        plugin.count("quests.reset");
         return true;
     }
 
@@ -400,6 +408,7 @@ public final class QuestService {
                 continue;
             }
             playerStates.put(quest.id(), updated);
+            plugin.count("quests.progress");
             boolean nowReady = isReady(player, quest, updated);
             if (nowReady && !wasReady) {
                 plugin.messages().send(player, "quest-objectives-complete",
@@ -556,6 +565,7 @@ public final class QuestService {
         try {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
         } catch (RuntimeException exception) {
+            plugin.count("errors.reward_command");
             plugin.getLogger().log(Level.WARNING,
                     "Could not execute quest reward command '" + command + "'",
                     exception);
@@ -575,6 +585,7 @@ public final class QuestService {
         try {
             loaded = new LinkedHashMap<>(storage.loadPlayer(playerId));
         } catch (SQLException exception) {
+            plugin.count("errors.storage");
             plugin.getLogger().log(Level.SEVERE,
                     "Could not load quest progress for " + playerId,
                     exception);
@@ -589,6 +600,7 @@ public final class QuestService {
             storage.upsert(playerId, state);
             return true;
         } catch (SQLException exception) {
+            plugin.count("errors.storage");
             plugin.getLogger().log(Level.SEVERE,
                     "Could not save quest progress for " + playerId,
                     exception);

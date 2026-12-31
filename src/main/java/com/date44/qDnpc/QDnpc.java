@@ -102,6 +102,9 @@ public final class QDnpc extends JavaPlugin {
         if (questService != null) {
             questService.clearCache();
         }
+        if (core != null) {
+            core.metrics().clear(this);
+        }
     }
 
     private void saveDefaultContent() {
@@ -170,6 +173,36 @@ public final class QDnpc extends JavaPlugin {
         dialogMenu.closeAll();
         questMenu.closeAll();
         npcManager.syncAll();
+        registerMetricsGauges();
+    }
+
+    private void registerMetricsGauges() {
+        core.metrics().clearGauges(this);
+        core.metrics().registerGauge(this, "npcs", () -> npcs == null ? 0 : npcs.ids().size());
+        core.metrics().registerGauge(
+                this,
+                "dialogs",
+                () -> dialogs == null ? 0 : dialogs.ids().size());
+        core.metrics().registerGauge(
+                this,
+                "quests",
+                () -> quests == null ? 0 : quests.ids().size());
+        core.metrics().registerGauge(
+                this,
+                "conversations.active",
+                () -> conversationManager == null ? 0 : conversationManager.activeCount());
+    }
+
+    void count(String metric) {
+        if (core != null) {
+            core.metrics().increment(this, metric);
+        }
+    }
+
+    void count(String metric, long delta) {
+        if (core != null && delta != 0) {
+            core.metrics().add(this, metric, delta);
+        }
     }
 
     public Localization localization() {

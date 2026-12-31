@@ -56,6 +56,8 @@ public final class ConversationManager implements Listener {
     public void play(Player viewer, DialogDefinition dialog, NpcDefinition npc) {
         UUID playerId = viewer.getUniqueId();
         cancel(playerId);
+        plugin.count("dialogs.started");
+        plugin.count("dialogs.started." + dialog.id());
         if (!dialog.hasLines()) {
             if (dialog.hasPages()) {
                 plugin.dialogMenu().openPage(
@@ -311,6 +313,7 @@ public final class ConversationManager implements Listener {
         try {
             viewer.playSound(viewer.getLocation(), line.sound(), 1.0f, 1.0f);
         } catch (RuntimeException exception) {
+            plugin.count("errors.dialog_sound");
             plugin.getLogger().log(
                     Level.WARNING,
                     "Could not play dialog line sound '" + line.sound() + "'",
@@ -378,6 +381,10 @@ public final class ConversationManager implements Listener {
         for (UUID playerId : new ArrayList<>(active.keySet())) {
             cancel(playerId);
         }
+    }
+
+    int activeCount() {
+        return active.size();
     }
 
     @EventHandler

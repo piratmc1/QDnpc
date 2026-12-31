@@ -96,6 +96,7 @@ public final class DialogActionExecutor {
                 viewer.performCommand(command);
             }
         } catch (RuntimeException exception) {
+            plugin.count("errors.action_command");
             plugin.getLogger().log(Level.WARNING,
                     "Could not execute dialog command '" + command + "'",
                     exception);
@@ -106,6 +107,7 @@ public final class DialogActionExecutor {
         try {
             viewer.playSound(viewer.getLocation(), sound.sound(), sound.volume(), sound.pitch());
         } catch (RuntimeException exception) {
+            plugin.count("errors.action_sound");
             plugin.getLogger().log(Level.WARNING,
                     "Could not play dialog sound '" + sound.sound() + "'",
                     exception);
